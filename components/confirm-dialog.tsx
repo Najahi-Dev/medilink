@@ -15,13 +15,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader } from "@/components/ui/loader";
+import { ApiError } from "@/lib/api/client";
 
 /**
  * The standard "are you sure?" pattern (rules §9: confirm destructive actions).
  * Name the buttons by outcome — "Cancel appointment" / "Keep appointment" — never "OK"/"Cancel".
- * `onConfirm` may be async: the dialog shows a loader and stays open until it resolves,
- * and stays open with the error left to the caller (e.g. a toast) if it throws.
+ * `onConfirm` may be async: the dialog shows a loader and closes when it resolves. If it
+ * throws, the dialog stays open and shows the error inline so the user can retry.
  */
 export function ConfirmDialog({
   trigger,
@@ -48,19 +50,30 @@ export function ConfirmDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function confirm() {
     setPending(true);
+    setError(null);
     try {
       await onConfirm();
       setOpen(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "That didn't work. Please try again.");
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (pending) return;
+        setOpen(next);
+        if (!next) setError(null);
+      }}
+    >
       <AlertDialogTrigger render={trigger} />
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -73,6 +86,14 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {children}
+        <div aria-live="polite">
+          {error && (
+            <Alert variant="error">
+              <CircleAlert aria-hidden />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+        </div>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction

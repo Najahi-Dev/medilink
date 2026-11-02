@@ -164,6 +164,10 @@ Check: no overflow, readable line lengths, primary action reachable, nothing hid
 - Prefer **native elements** styled up (radio/checkbox inside a `<label>` with the input `sr-only`) over custom ARIA widgets — free keyboard and screen-reader support. Examples: `date-strip.tsx`, visit type in `step-time.tsx`, "who is this for" in `step-details.tsx`.
 - Skeletons (`animate-pulse bg-muted`) must match the final layout's size to avoid layout shift.
 - Empty states: icon + one-line explanation + one helpful action (e.g. "Show next available day").
+- **Confirmations**: use `<ConfirmDialog>` (`components/confirm-dialog.tsx`) for every destructive or hard-to-undo action. Buttons are named by outcome ("Cancel appointment" / "Keep appointment"); failures show inline in the dialog so the user can retry.
+- **Dialogs** (`components/ui/dialog.tsx`, `alert-dialog.tsx`) are bottom sheets below `sm` and centred modals above — don't override that per screen.
+- **Toasts** (`toast.*` from `sonner`; host in `app/layout.tsx`): short results of an action ("Appointment rescheduled"), optionally with Undo. **NEVER** for validation errors or anything the user must act on — use inline errors or an `<Alert>`.
+- **Inline alerts** (`components/ui/alert.tsx`): `info` / `success` / `warning` / `error` variants, always with an icon and a title. Add `role="status"` when one appears after an action; `role="alert"` only for blocking problems.
 
 ### 4.2 Doctor card
 Avatar 64 px (`rounded-xl`) with availability dot (+ `sr-only` text) → name + credentials (H3 style) → specialty • years → trust signals (rating `★ 4.9 (128)` in `tabular`, languages, location). In listings, add a quick-book strip with the next 3 slots.

@@ -8,7 +8,6 @@ import {
   CalendarX2,
   CircleAlert,
   ClipboardList,
-  Info,
   Plus,
   Search,
   Trash2,
@@ -28,6 +27,13 @@ import {
   SkeletonsDemo,
   StepperDemo,
 } from "@/components/preview/interactive-demos";
+import {
+  AlertDemos,
+  ConfirmDemos,
+  ConfirmFailureNote,
+  FormDialogDemo,
+  ToastDemos,
+} from "@/components/preview/overlay-demos";
 import { ThemeScope } from "@/components/preview/theme-scope";
 import { SiteHeader } from "@/components/site-header";
 import { StatusBadge } from "@/components/status-badge";
@@ -57,7 +63,8 @@ const SECTIONS = [
   ["appointments", "Appointments"],
   ["navigation", "Navigation"],
   ["booking", "Booking"],
-  ["feedback", "Loading & feedback"],
+  ["overlays", "Dialogs, toasts & alerts"],
+  ["feedback", "Loading"],
 ] as const;
 
 const BUTTON_VARIANTS = ["default", "outline", "secondary", "ghost", "destructive", "link"] as const;
@@ -503,10 +510,47 @@ export default function ComponentsPreview() {
             </div>
           </Section>
 
+          {/* ---------------- Overlays ---------------- */}
+          <Section
+            id="overlays"
+            title="Dialogs, toasts & alerts"
+            description="Dialogs become bottom sheets on phones. Confirm every destructive action; name buttons by outcome."
+          >
+            <Demo title="Confirmation dialog" source="components/confirm-dialog.tsx (ui/alert-dialog.tsx)">
+              <div className="space-y-3">
+                <ConfirmDemos />
+                <ConfirmFailureNote />
+              </div>
+            </Demo>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <Demo title="Form dialog / bottom sheet" source="components/ui/dialog.tsx">
+                <div className="space-y-3">
+                  <FormDialogDemo />
+                  <p className="text-sm text-muted-foreground">
+                    Submit with an empty reason to see the inline error. Escape or the close button dismisses it;
+                    focus returns to the trigger.
+                  </p>
+                </div>
+              </Demo>
+              <Demo title="Toasts" source='toast.success() from "sonner" · components/ui/sonner.tsx'>
+                <div className="space-y-3">
+                  <ToastDemos />
+                  <p className="text-sm text-muted-foreground">
+                    Top-centre, 5 s, pause on hover/focus, announced politely. For results of an action — never for
+                    errors the user must fix (use inline errors).
+                  </p>
+                </div>
+              </Demo>
+            </div>
+            <Demo title="Inline alerts" source="components/ui/alert.tsx">
+              <AlertDemos />
+            </Demo>
+          </Section>
+
           {/* ---------------- Feedback ---------------- */}
           <Section
             id="feedback"
-            title="Loading & feedback"
+            title="Loading"
             description="Skeletons match the final layout; loaders always have a screen-reader label."
           >
             <div className="grid gap-5 lg:grid-cols-2">
@@ -523,22 +567,6 @@ export default function ComponentsPreview() {
             </div>
             <Demo title="Skeletons" source="DateStripSkeleton · SlotPickerSkeleton">
               <SkeletonsDemo />
-            </Demo>
-            <Demo title="Inline messages" source="status tokens">
-              <div className="space-y-3">
-                <p className="flex items-start gap-2 rounded-lg border border-status-canc-border bg-status-canc-bg p-3 text-sm text-status-canc-fg">
-                  <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  That email and password don&apos;t match. Check them and try again.
-                </p>
-                <p className="flex items-start gap-2 rounded-lg border border-dashed border-status-pend-border bg-status-pend-bg p-3 text-sm text-status-pend-fg">
-                  <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  Mock mode — your code is <span className="tabular font-mono font-semibold">482913</span>
-                </p>
-                <p className="flex items-start gap-2 rounded-lg border border-status-avail-border bg-status-avail-bg p-3 text-sm text-status-avail-fg">
-                  <CalendarCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  Your appointment is confirmed. We&apos;ll send a reminder the day before.
-                </p>
-              </div>
             </Demo>
           </Section>
         </main>

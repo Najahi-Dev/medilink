@@ -56,7 +56,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         classNames: {
           toast: "cn-toast font-sans text-base shadow-lg gap-3",
           title: "font-semibold",
-          description: "text-sm opacity-90",
+          description: "text-sm",
           actionButton: "!h-10 !rounded-lg !px-3 !text-sm !font-medium",
           cancelButton: "!h-10 !rounded-lg !px-3 !text-sm !font-medium",
           // Sonner's close button is ~20 px; an invisible hit area brings it to ~48 px for touch.
