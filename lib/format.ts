@@ -33,3 +33,14 @@ export const DATE_FIELD_ORDER = new Intl.DateTimeFormat(LOCALE)
   .formatToParts(new Date(2000, 0, 2))
   .map((p) => p.type)
   .filter((t): t is "day" | "month" | "year" => t === "day" || t === "month" || t === "year");
+
+const timeOnly = new Intl.DateTimeFormat(LOCALE, { hour: "numeric", minute: "2-digit" });
+/** Clock time of an ISO timestamp, e.g. "9:30 AM". */
+export const formatTime = (iso: string | Date) => timeOnly.format(new Date(iso));
+
+/** e.g. "Tue, Nov 3 · 9:30 AM" */
+export const formatDateTime = (iso: string | Date) =>
+  `${shortDate.format(new Date(iso))} · ${timeOnly.format(new Date(iso))}`;
+
+const count = new Intl.NumberFormat(LOCALE);
+export const formatCount = (n: number) => count.format(n);

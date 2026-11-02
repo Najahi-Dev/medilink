@@ -1,5 +1,5 @@
 import { cva } from "class-variance-authority";
-import { Ban, CircleCheck, Circle, Clock, CircleX, Video } from "lucide-react";
+import { Ban, CheckCheck, CircleCheck, Circle, Clock, CircleX, Video } from "lucide-react";
 import { cn } from "cn";
 
 export type AppointmentStatus =
@@ -8,7 +8,8 @@ export type AppointmentStatus =
   | "pending"
   | "cancelled"
   | "booked"
-  | "video";
+  | "video"
+  | "completed";
 
 // Each status pairs colour with a second cue (icon, border style, strikethrough)
 // so it stays distinguishable for colour-blind users (spec §2.2).
@@ -24,6 +25,7 @@ const statusBadgeVariants = cva(
           "border-status-canc-border bg-status-canc-bg text-status-canc-fg [&>span]:line-through",
         booked: "border-status-booked-border bg-status-booked-bg text-status-booked-fg",
         video: "border-status-video-border bg-status-video-bg text-status-video-fg",
+        completed: "border-status-booked-border bg-status-booked-bg text-foreground",
       },
     },
   },
@@ -36,6 +38,7 @@ const meta: Record<AppointmentStatus, { label: string; icon: typeof Circle }> = 
   cancelled: { label: "Cancelled", icon: CircleX },
   booked: { label: "Booked", icon: Ban },
   video: { label: "Video visit", icon: Video },
+  completed: { label: "Completed", icon: CheckCheck },
 };
 
 export function StatusBadge({
