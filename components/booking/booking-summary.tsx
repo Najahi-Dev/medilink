@@ -11,7 +11,6 @@ export type SummaryAction = {
   /** Submits this form id instead of calling onClick. */
   form?: string;
   disabled?: boolean;
-  cta?: boolean;
 };
 
 /**
@@ -37,7 +36,6 @@ export function BookingSummary({
   const button = (className: string) => (
     <Button
       size="lg"
-      variant={action.cta ? "cta" : "default"}
       className={className}
       disabled={action.disabled}
       type={action.form ? "submit" : "button"}

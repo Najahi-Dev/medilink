@@ -14,9 +14,14 @@ export default function Home() {
   return (
     <>
       <SiteHeader>
-        <Link href="/book" className={cn(buttonVariants({ variant: "cta" }), "hidden sm:inline-flex")}>
-          Book appointment
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
+            Sign in
+          </Link>
+          <Link href="/book" className={cn(buttonVariants(), "hidden sm:inline-flex")}>
+            Book appointment
+          </Link>
+        </div>
       </SiteHeader>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
         <h1 className="max-w-[18ch] text-[2.25rem] leading-[1.2] font-bold tracking-[-0.025em] sm:text-5xl">
@@ -25,7 +30,7 @@ export default function Home() {
         <p className="mt-4 max-w-[55ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
           Choose a specialist, pick an open slot and get instant confirmation — on any device.
         </p>
-        <Link href="/book" className={cn(buttonVariants({ variant: "cta", size: "lg" }), "mt-8 w-full sm:w-auto")}>
+        <Link href="/book" className={cn(buttonVariants({ size: "lg" }), "mt-8 w-full sm:w-auto")}>
           Book an appointment
         </Link>
         <ul className="mt-14 grid gap-4 sm:grid-cols-3">
