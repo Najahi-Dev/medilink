@@ -71,7 +71,6 @@ export function BookingFlow() {
     2: { label: "Review booking", form: "patient-details" },
     3: {
       label: "Confirm appointment",
-      cta: true,
       onClick: () => {
         hasNavigated.current = true;
         setReference(makeReference());

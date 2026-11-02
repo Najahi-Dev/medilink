@@ -63,8 +63,8 @@ export default function LoaderPreview() {
               <Loader size="sm" label="Saving" className="text-primary-foreground" />
               Saving…
             </Button>
-            <Button variant="cta" size="lg" disabled aria-busy className="disabled:opacity-100">
-              <Loader size="sm" label="Confirming appointment" className="text-cta-foreground" />
+            <Button size="lg" disabled aria-busy className="disabled:opacity-100">
+              <Loader size="sm" label="Confirming appointment" className="text-primary-foreground" />
               Confirming…
             </Button>
             <Button variant="outline" size="lg" disabled aria-busy className="disabled:opacity-100">

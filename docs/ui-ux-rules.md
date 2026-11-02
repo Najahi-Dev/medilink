@@ -51,11 +51,11 @@ After installing a shadcn component, **re-apply the touch sizing rules** (§3.3)
 
 ## 2. Visual system
 
-### 2.1 Color — 60 / 30 / 10
+### 2.1 Color — 60 / 40
 
 - **60 % neutral surfaces**: `bg-background` (page), `bg-card` (surfaces), `bg-surface-subtle` / `bg-muted` (hover, wells).
-- **30 % brand/structure**: `primary`, `brand`, `ring`, `accent` — navigation, active/selected states, focus rings, icons.
-- **10 % conversion accent**: `cta` — **only** for the single primary conversion action on a screen (e.g. "Confirm appointment", "Book an appointment"). Never more than one `cta` button visible per viewport.
+- **40 % brand/structure**: `primary`, `brand`, `ring`, `accent` — primary actions, navigation, active/selected states, focus rings, icons.
+- There is **no separate conversion/CTA colour**. The main action on a screen (e.g. "Confirm appointment", "Book an appointment") is the default filled `Button` (`primary`). Keep one filled button per view; secondary actions use `outline` / `ghost`.
 
 | Token (Tailwind class stem) | Light value | Use |
 | --- | --- | --- |
@@ -68,7 +68,6 @@ After installing a shadcn component, **re-apply the touch sizing rules** (§3.3)
 | `primary` | `#0369A1` (sky-700) | filled buttons, selected states — white text 5.9:1 |
 | `brand` | `#0284C7` (sky-600) | icons, borders, focus — **NEVER** as a fill behind white text (4.1:1 fails) |
 | `brand-soft`, `accent` | `#E0F2FE`, `#F0F9FF` | selected/hover tints |
-| `cta` | `#0F766E` (teal-700) | the one conversion button — white text 5.5:1. **NEVER** teal-600 (3.7:1 fails) |
 | `available` | `#10B981` | availability dot only (not text) |
 | `destructive` | `#BE123C` | destructive actions/errors (rose-700, not pure red) |
 
@@ -120,7 +119,7 @@ Rules:
 
 ### 2.4 Spacing, radius, elevation
 
-- 4 px grid (Tailwind spacing). Page gutters: `px-4 sm:px-6 lg:px-8`. Content max width: `max-w-6xl` (apps), `max-w-xl` for single-column confirmation/success screens.
+- 4 px grid (Tailwind spacing). Page gutters: `px-4 sm:px-6 lg:px-8`. Content max width: `max-w-screen-2xl` inside the signed-in AppShell (sidebar already takes 16 rem), `max-w-6xl` for public pages, `max-w-xl` for single-column confirmation/success screens.
 - Vertical rhythm: `space-y-6`–`space-y-8` between sections; `gap-2` (8 px) minimum between adjacent tap targets.
 - Radius: inputs/slots `rounded-lg`, cards/options `rounded-xl`, primary panels `rounded-2xl`, pills `rounded-full`.
 - Elevation: flat by default — `border` + at most `shadow-sm`. Floating/sticky bars may use a soft upward shadow. No heavy drop shadows, no glassmorphism except the sticky bottom bar's subtle `backdrop-blur`.
