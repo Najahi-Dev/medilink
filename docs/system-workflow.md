@@ -1,8 +1,12 @@
-# MediLink System Workflow (Frontend-first Plan)
+# MediLink System Workflow & Frontend Plan
 
-This document describes the system workflow for MediLink and the order in which the frontend will be built.
-The backend (Next.js API routes + MongoDB, PayHere, SMSlenz) will be added later; the frontend is built
-against a mock service layer so the backend can be swapped in without touching screens.
+How MediLink works end to end, every screen the frontend needs, and the order we build them in.
+Source: the requirements list and the **Screen-Wise Breakdown / UI Screen Specifications** (screen IDs
+such as `P7`, `D5`, `S8` below refer to that spec). All UI work also follows
+[`docs/ui-ux-rules.md`](ui-ux-rules.md).
+
+**Stack:** Next.js 16 frontend (this repo root) · Express 5 + MongoDB backend (`backend/`) · PayHere
+(payments) · SMSlenz (SMS) · Postman · Jira · GitHub.
 
 ---
 
@@ -12,7 +16,7 @@ Five roles share one appointment record. Each role sees and changes a different 
 
 ```
             ┌──────────── Super Admin (all clinics) ────────────┐
-            │   Clinics · Clinic Admins · Roles · Audit logs    │
+            │ Clinics · Clinic admins · Users & roles · Audit   │
             └───────────────────────┬───────────────────────────┘
                                     │ creates
             ┌───────────── Clinic Admin (one branch) ───────────┐
@@ -22,159 +26,327 @@ Five roles share one appointment record. Each role sees and changes a different 
               ┌─────▼─────┐                  ┌─────▼──────┐
               │  Doctor   │◄── APPOINTMENT ──►│ Reception  │
               │ availab., │      (core)       │ walk-in,   │
-              │ notes     │                   │ arrival    │
+              │ notes     │                   │ check-in   │
               └───────────┘        ▲          └────────────┘
                                    │ books / reschedules / cancels
                               ┌────┴────┐
-                              │ Patient │── Support ticket ──► Admin/Staff chat
+                              │ Patient │── Support request / chat ──► Clinic staff & admin
                               └─────────┘
 ```
 
 Build the **appointment** first, because every role reads or writes it.
 
+### Architecture
+
+```
+Browser ──httpOnly cookies──► Next.js (pages, Server Components, /api/* pass-through)
+                                   │ Bearer token, forwarded client IP
+                                   ▼
+                              Express :5000 (auth, data, rate limits, audit) ──► MongoDB
+```
+
+- The browser only talks to Next.js, so cookies stay first-party and no browser CORS is needed.
+- Express owns users, tokens, data, rate limiting and the audit log. Next.js `/api/*` routes become thin
+  pass-throughs; `proxy.ts` keeps verifying tokens with the shared secret.
+- Until the backend endpoints exist, `lib/services/*` reads the mock data in `lib/mock/db.ts`. When an
+  endpoint lands, only that service function changes — pages stay the same.
+
 ---
 
 ## 2. Core workflows
 
-### A. Authentication (shared by every role)
+### A. Sign-in
 
 ```
-Patient:  Register → "Link sent" → Verify email → Login → MFA → Complete profile → Dashboard
-Staff:    Login → Password → MFA (OTP) → [first login? → Change temp password] → role dashboard
+Staff (Doctor, Reception, Clinic Admin):
+  Email + password (+ Remember me) ─► [first login? ─► Change temporary password] ─► role home
+Super Admin:
+  Email + password ─► 6-digit code (OTP / authenticator / backup code) ─► [first time? ─► MFA setup] ─► home
+Patient (no password):
+  Register ─► Patient ID issued (8 digits, shown + sent by email & SMS)
+  Patient ID ─► choose SMS or email ─► 6-digit code ─► [first login? ─► Complete profile] ─► home
 ```
 
-There is one login screen. After MFA, the user's role decides which area they land in.
+- One staff login screen (A1); patients use their own Patient ID screen (P2a).
+- Temporary passwords: created by an admin, sent to the user, and **no other screen is reachable** until
+  changed (A3).
+- Lockouts: repeated wrong passwords, Patient IDs or codes lock the account/ID temporarily.
+- Forgot password is for staff only (A2). Patients recover their **ID** instead (flow B).
 
-### B. Appointment lifecycle (the most important part)
+### B. Patient ID recovery
+
+```
+NIC + date of birth (+ name) ─► code to registered mobile or email ─► show + resend Patient ID
+                                 └─ lost both? ─► "Visit reception with your NIC"
+Reception (R4a): verify identity ─► update mobile/email (code to the new contact) ─► resend ID
+                 every action audited; the Patient ID itself never changes
+```
+
+The ID is never shown before the code is verified.
+
+### C. Appointment lifecycle
 
 ```
             ┌─────────► Rescheduled (new slot, same record + history)
             │
-Booked ──► Confirmed ──► Arrived ──► Completed (doctor adds consultation notes)
+Booked ──► Confirmed ──► Arrived ──► Completed (doctor adds consultation information)
   │            │
   │            └──────► No-show (reception)
-  └────────────┴──────► Cancelled (patient / reception / doctor ≥ 24 h before start)
+  └────────────┴──────► Cancelled (reason required; who requested it is recorded)
 ```
 
-Each change triggers a notification (in-app now; SMS via SMSlenz later).
+- Auto-confirm is a clinic setting (C14); otherwise Booked waits for staff/doctor confirmation.
+- Cancel / reschedule cut-off hours are clinic settings. Doctors must cancel **at least 1 day** before the
+  start time.
+- Every change is added to the status history and triggers notifications (flow G).
 
-### C. Booking
+### D. Booking
 
-- **Patient (self):** Search doctors → Doctor profile → Pick slot → Details → Review & confirm → (PayHere) → Confirmation + notification
-- **Reception (walk-in/phone):** **Search patient first** → found? choose them : register new → choose doctor → slot → confirm
+- **Patient (P5 → P8):** Search → Doctor profile → pick slot → Details (type, reason, notes, attachment)
+  → Review (policy note + agreement) → *Payment (optional, PayHere)* → Confirmation + notification.
+  If someone else takes the slot first, show a "slot taken" error and keep the other inputs.
+- **Reception (R4 → R6):** **Search patient first** → found? select : register new (duplicate check on
+  NIC and phone) → service, doctor, date, slot, type, source (walk-in / phone), payment status → confirm.
 
-### D. Doctor blocks time (conflict flow)
-
-```
-Doctor sets leave/block → system finds existing bookings in that range
-   ├─ none → save
-   └─ some → Conflict popup lists the affected patients → Confirm
-                → appointments marked for reschedule/cancel → affected patients notified
-```
-
-### E. Support ticket
+### E. Doctor blocks time (conflict flow, D7)
 
 ```
-Patient creates ticket (feedback/complaint/inquiry) → Open → In progress → Resolved → Closed
-                                   └─ chat with admin is enabled only while the ticket is not Closed
+Doctor sets leave/block ─► system checks existing bookings in that range
+   ├─ none ─► save
+   └─ some ─► Conflict popup lists affected appointments
+                ├─ Block and notify patients
+                ├─ Reschedule them first
+                └─ Cancel the block
 ```
 
-Patients can view their past submissions and their status.
-
-### F. Notification triggers
-
-| Trigger | Recipients |
-| --- | --- |
-| Booking confirmed | Patient, Doctor |
-| Rescheduled | Patient, Doctor |
-| Cancelled | Patient, Doctor |
-| Reminder (e.g. 24 h before) | Patient |
-| Doctor block conflict | Affected patients |
-| Ticket reply / status change | Patient |
-
----
-
-## 3. Frontend structure (Next.js App Router)
+### F. Support requests & chat
 
 ```
-app/
-  (public)/          landing, search doctors, doctor profile
-  (auth)/            login, mfa, register, verify-email, change-password
-  patient/           dashboard, appointments/[id], book, reschedule, support, chat, notifications, profile
-  doctor/            dashboard, appointments, availability, notifications, profile
-  reception/         schedule, patients, book, chat, reports, profile
-  admin/             dashboard, doctors, staff, patients, services, schedules, appointments, tickets, chat, reports, settings
-  super-admin/       dashboard, clinics, users, reports, audit-logs, settings, security
+Patient support request (P14): Inquiry / Complaint / Feedback (+ star rating) / Appointment request
+   Open ─► In progress ─► Resolved ─► Closed      (reply thread is read-only once Closed)
+Chat (P13): patient ↔ clinic staff, optional link to an appointment
+Reception inbox (R9): reply, quick templates, "Convert to booking", close
+Admin (C11): assign, priority, internal notes, status; C12: admin ↔ staff chat + announcements
 ```
 
-Each role folder gets its own `layout.tsx` with a shared **AppShell**: a sidebar on `lg`, and a bottom
-nav or drawer on phones (see `docs/ui-ux-rules.md`).
+### G. Notification triggers
 
----
-
-## 4. Frontend-only now, backend later
-
-1. **`lib/types.ts`** – domain types: `User`, `Role`, `Clinic`, `Doctor`, `Patient`, `Appointment`,
-   `AppointmentStatus`, `Slot`, `Availability`, `Ticket`, `Message`, `Notification`, `AuditLog`.
-   Write these once; the MongoDB schemas are modelled on them later.
-2. **`lib/api/*.ts`** – a service layer (`getAppointments()`, `bookAppointment()`, `blockTime()`…) that
-   returns Promises. For now it reads and writes mock data (in memory / `localStorage`). Later, only the
-   function bodies change to `fetch('/api/...')`; the screens stay untouched.
-3. **Mock auth** – a fake login that stores `{ role, clinicId }` in a cookie, plus route guards per role
-   folder. Next 16 changed the middleware conventions, so check `node_modules/next/dist/docs` before
-   writing the guard.
-4. **Mock data** – 2 clinics, ~6 doctors, ~20 patients and appointments in every status, so each screen
-   can show its empty, loading and error states.
-
----
-
-## 5. Build order
-
-| Phase | What | Why this order |
+| Trigger | Recipients | Channels |
 | --- | --- | --- |
-| **0. Foundation** | Types, mock service layer, AppShell + role nav, shared components (AppointmentCard, Calendar/Agenda view, DataTable that turns into cards on phones, Filters sheet, Confirm dialog/bottom sheet, OTP input, ChatThread, NotificationList) | Every later screen reuses these |
-| **1. Auth** | Login → MFA → role redirect, register, verify email, change temp password | Gives every role its entry point |
-| **2. Patient** ⭐ | Dashboard, search + doctor profile, connect the existing booking flow (`app/book`), my appointments, details, reschedule/cancel, notifications | Patient actions create the appointment data every other role needs |
-| **3. Doctor** | Dashboard (today/upcoming/changes), list + filters, status update, consultation notes, availability + conflict popup | Consumes the appointments and adds the conflict logic |
-| **4. Reception** | Clinic schedule, patient search → register, walk-in booking (reuse the slot picker), arrival/no-show, daily report | Mostly reuses components from phases 2–3 |
-| **5. Support & chat** | Tickets (patient), ticket inbox (admin), chat threads | Shared by Patient, Reception and Admin |
-| **6. Clinic Admin** | CRUD for doctors/staff/services, opening hours, monitoring, reports | Mostly tables and forms |
-| **7. Super Admin** | Clinics, clinic admin creation, users & roles, cross-clinic reports, audit logs, settings | Builds on the admin screens |
-
-### Where to start
-
-**Phase 0 → 1 → 2.** First task: `lib/types.ts` plus the mock service layer, then refactor
-`lib/clinic-data.ts` and `app/book` to use them. Next: the AppShell and the login/MFA screens.
+| Booked / confirmed | Patient, Doctor | In-app, SMS, email |
+| Rescheduled | Patient, Doctor | In-app, SMS, email |
+| Cancelled | Patient, Doctor | In-app, SMS, email |
+| Reminder (clinic setting, e.g. 24 h and 2 h before) | Patient | SMS, email |
+| Doctor schedule change / block conflict | Affected patients | In-app, SMS |
+| Support reply / status change | Patient | In-app, email |
+| New booking or change since last login | Doctor | In-app |
+| Patient ID issued / resent | Patient | SMS, email |
 
 ---
 
-## 6. Open questions
+## 3. Screen map
 
-- **PayHere:** do patients pay when booking (mandatory?), or at the clinic? This decides whether there is
-  a payment step between Review and Confirmation.
-- **Patient cancellation rules:** the 24 h rule is written for doctors. Does it also apply to patients?
-- **Chat vs. ticket chat:** is "Chat (Patient → Staff)" separate from ticket-based chat with the admin,
-  or the same thing? Recommendation: route all patient chat through tickets.
-- **Reschedule limits:** how many times can an appointment be rescheduled, and up to how close to the
-  start time?
+### Public and sign-in
+
+| Route | Spec | Screen |
+| --- | --- | --- |
+| `/login` | A1 | Staff login: email, password (show/hide), Remember me, Forgot password, Patient login link |
+| `/login/verify` | S1 | Super Admin code step; first-time MFA setup (QR, manual key, backup codes) |
+| `/forgot-password`, `/reset-password` | A2 | Send reset link → new password with strength meter + rules checklist; expired-link state |
+| `/change-password` | A3 | Forced temporary-password change |
+| `/register` → `/register/success` | P1, P2 | Patient registration (no password) → Patient ID with Copy + Resend (cooldown) |
+| `/patient-login` → `/patient-login/verify` | P2a, P2b | Patient ID → choose SMS/email → 6 separate code boxes, resend countdown |
+| `/recover-id` | P2c | NIC + date of birth → code → reveal and resend ID |
+
+### Patient — `/patient` (mobile-first; bottom tabs: Home · Doctors · Appointments · Messages · Profile)
+
+| Route | Spec | Screen |
+| --- | --- | --- |
+| `/patient/welcome` | P3 | Complete profile (first login, skippable, editable later) |
+| `/patient` | P4 | Dashboard: completion bar, quick actions, next-appointment card, upcoming / previous, notifications, services |
+| `/patient/doctors` | P5 | Search: Doctors / Services tabs, filters, sort, empty state |
+| `/patient/doctors/[id]` | P6 | Doctor profile, clinic + map, fee, date strip + slot grid |
+| `/patient/book` | P7, P8 | Booking steps (+ optional payment) → confirmation |
+| `/patient/appointments` | P9 | Upcoming / Previous / Cancelled tabs with filters |
+| `/patient/appointments/[id]` | P10, P12 | Details, status timeline, consultation info; Cancel = confirmation popup with reason |
+| `/patient/appointments/[id]/reschedule` | P11 | Current card, new date + slots, policy note |
+| `/patient/messages` | P13 | Conversation list + thread |
+| `/patient/support` | P14 | New request / My requests (+ reply thread) |
+| `/patient/notifications`, `/patient/profile` | P15, P16 | Profile shows Patient ID (Copy); changing email/mobile needs a code on the new contact |
+
+### Doctor — `/doctor` (desktop-first, responsive)
+
+| Route | Spec | Screen |
+| --- | --- | --- |
+| `/doctor` | D3 | Stat cards, today's schedule with quick actions, activity feed, mini calendar, weekly chart |
+| `/doctor/appointments` | D4 | List / Calendar (day, week) toggle, filters, patient search |
+| `/doctor/appointments/[id]` | D5 | Patient card, info, status history; Confirm / Complete / Cancel (reason) |
+| `/doctor/appointments/[id]/consultation` | D6 | Findings, advice, prescription rows, tests, follow-up, visible-to-patient, previous notes; Save draft / Submit |
+| `/doctor/availability` | D7 | Weekly schedule, leave / block form (single, range, recurring), calendar, conflict popup |
+| `/doctor/notifications`, `/doctor/profile` | D8, D9 | Profile extras: specialization, qualifications, bio, languages, types, fee (some admin-locked) |
+
+### Reception — `/reception` (own clinic only; clinic name in top bar, no switcher)
+
+| Route | Spec | Screen |
+| --- | --- | --- |
+| `/reception` | R3 | Date picker, stat cards, schedule board (column per doctor) or grouped list |
+| `/reception/patients` | R4 | Search by ID, name, NIC, phone, email; "No patient found" → Register |
+| `/reception/patients/new` | R5 | Register walk-in/phone patient, duplicate warning, ID issued |
+| `/reception/patients/[id]/recovery` | R4a | Identity check, update contact (code to new contact), resend ID |
+| `/reception/book` | R6 | Book for a patient (`?patient=`) |
+| `/reception/appointments/[id]` | R7, R8 | Arrived (check-in time), No-show, Reschedule popup, Cancel (reason + requested by), print slip |
+| `/reception/requests` | R9 | Inbox + thread, quick replies, Convert to booking, Close |
+| `/reception/reports` | R10 | Daily appointments, arrivals, no-shows, cancellations; chart + table; export / print |
+| `/reception/profile` | R11 | Profile |
+
+### Clinic Admin — `/admin`
+
+| Route | Spec | Screen |
+| --- | --- | --- |
+| `/admin` | C3 | KPI cards; charts (over time, by status, service demand, doctor workload, busiest hours); lists |
+| `/admin/doctors` (+ `/new`, `/[id]`) | C4 | List, form (temp password on create), deactivate with future-appointment handling, detail tabs |
+| `/admin/staff` | C5 | Reception staff list + form, reset password, deactivate |
+| `/admin/patients` (+ `/[id]`) | C6 | List, detail (history, requests), edit contact, deactivate / reactivate |
+| `/admin/services` | C7 | Services list + form (doctors assigned, types, duration, fee) |
+| `/admin/clinic` | C8 | Clinic info, opening hours per weekday, holidays / closures |
+| `/admin/schedules` | C9 | Doctor schedule grid, shifts, rooms, conflict highlights, copy week |
+| `/admin/appointments` | C10 | Monitoring table + Cancellations tab, detail drawer, export |
+| `/admin/tickets` | C11 | Complaints & inquiries: thread, internal notes, assign, priority, status; feedback summary |
+| `/admin/chat` | C12 | Admin ↔ staff chat, announcements |
+| `/admin/reports` | C13 | Report types, filters, charts, table, export PDF / Excel / CSV |
+| `/admin/users`, `/admin/settings` | C14 | Clinic users; slot length, booking window, cut-offs, reminders, auto-confirm, templates |
+| `/admin/notifications`, `/admin/profile` | C15, C16 | — |
+
+### Super Admin — `/super-admin`
+
+| Route | Spec | Screen |
+| --- | --- | --- |
+| `/super-admin` | S2 | System KPIs incl. security alerts; charts by clinic, trend, user growth, service demand; audit feed |
+| `/super-admin/clinics` | S3 | List, form, deactivate (soft delete); remove requires typing the clinic name |
+| `/super-admin/clinic-admins` | S4 | Create (temp password), reset, deactivate, reassign clinic |
+| `/super-admin/users` (+ `/roles`) | S5 | All users, change role, force logout; permissions matrix |
+| `/super-admin/reports` | S6 | Cross-clinic comparison, group by clinic / service / month, export |
+| `/super-admin/audit-logs` | S7 | Read-only log, filters, before/after drawer, suspicious-event flags, export |
+| `/super-admin/settings` | S8 | Tabs: General, Security, Notifications, Payments, Appointments, Integrations, Maintenance |
+| `/super-admin/profile` | S9 | Password, MFA status, backup codes, active sessions, log out all devices |
+
+### Shared frame (A6)
+
+Top bar: logo, notification bell with unread count, user menu (Profile, Logout). Side menu on desktop;
+bottom tab bar (patient) or drawer (staff) on phones. Only the screens for the signed-in role are shown.
 
 ---
 
-## 7. Auth & security (implemented in Phase 0)
+## 4. Component inventory
+
+**Built:** Button, Input, Label, Card, Badge, StatusBadge, Separator, Loader, Dialog / bottom sheet,
+AlertDialog, ConfirmDialog, Toast (sonner), Alert, AppointmentCard, PageHeader / Section / StatTile /
+EmptyState, Stepper, DateStrip, SlotPicker, NavLinks, AppShell. Previews: `/preview/components`,
+`/preview/theme`.
+
+**To build:**
+
+| Group | Components |
+| --- | --- |
+| Sign-in | OtpInput (separate boxes, auto-advance, paste), PasswordInput (show/hide), PasswordStrength (meter + checklist), CopyButton, ResendCountdown, MaskedContact, MFA QR + backup codes |
+| Forms | Select, Combobox, MultiSelect, Checkbox, Switch, Tabs, RadioCards, Textarea, DatePicker, DateRangePicker, TimePicker, FileUpload, AvatarUpload, StarRating, FormField (label + hint + error + ARIA) |
+| Data | DataTable (sort, filter, paginate, row actions, cards on phones), FilterBar / filter sheet, Pagination, ExportMenu, Drawer, StatusTimeline, ActivityFeed |
+| Calendars | MiniCalendar, Day/Week calendar, ScheduleBoard (column per doctor, list on phones), WeeklyAvailabilityEditor, OpeningHoursEditor |
+| Communication | NotificationBell + NotificationList, ConversationList, MessageThread, Composer, QuickReplies |
+| Charts | Line, Bar, horizontal Bar, Donut, Stacked bar, Heatmap — token colours, data table fallback |
+| Layout | TopBar, PatientBottomTabs, ProfileCompletionBar, PermissionMatrix |
+
+---
+
+## 5. Cross-cutting decisions
+
+- **Data access:** Server Components read through `lib/services/*`; browser mutations use `apiFetch`
+  → Next `/api/*` → Express.
+- **Forms:** react-hook-form + zod; zod schemas shared with the backend. *(Pending approval.)*
+- **Tables:** TanStack Table inside our own `DataTable`. *(Pending approval.)*
+- **Charts:** Recharts (what shadcn charts use) with `chart-*` tokens and an accessible table behind each
+  chart. *(Pending approval.)*
+- **Live updates** (chat, notifications, bell count): poll every 15–30 s first; server-sent events later.
+- **Access:** role guard in `proxy.ts` + `requireRole()`; reception and clinic admin always scoped to their
+  clinic; forced password change blocks every other route; contacts and NICs masked in lists.
+- **Payments:** PayHere redirect with success / failure return pages, behind a feature flag.
+- **Exports:** CSV in the browser; PDF generated by the backend.
+
+---
+
+## 6. Data model additions
+
+Extend `lib/types.ts` first; the Mongoose models in `backend/` follow the same shapes.
+
+- **Patient:** `patientId` (8 digits, unique, never changes), gender, address, city, alternative phone,
+  emergency contact, preferences (clinic, language, consultation type, notification channel, time of day),
+  allergies / medical notes, profile completion.
+- **Appointment:** reason, notes, attachments, source (online / walk-in / phone), check-in time, cancel
+  reason + requested by, reschedule history, consultation info (findings, advice, prescription rows, tests,
+  follow-up date, visible-to-patient, draft, last updated by / at).
+- **Ticket:** type adds "Appointment request"; priority, assigned to, star rating, internal notes,
+  related appointment.
+- **Clinic:** code, city, email, map location, logo, facilities, holidays. **Service:** specialization,
+  doctors assigned, consultation types, status.
+- **User:** last login, failed attempts, locked until, MFA secret, backup codes, sessions.
+- **Settings:** clinic level (slot length, booking window, cut-offs, reminder timing, auto-confirm,
+  templates) and system level (S8 tabs).
+- **AuditLog:** before / after values, device, result (success / failure), suspicious flag.
+
+---
+
+## 7. Build order
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| **0. Foundation** | Types, mock data + services, auth tokens, rate limiting, AppShell, role dashboards, dialogs / toasts / alerts, preview pages | ✅ Done |
+| **1. Foundation 2** | Form stack, sign-in + form components, DataTable, TopBar + bell + patient bottom tabs, password-change gate, extended types | Next |
+| **2. Sign-in** | Staff login (lockout, Remember me), forgot / reset, temp password, Super Admin MFA + setup; patient register → ID → login → code → recover → complete profile | |
+| **3. Patient** | P4–P12, P15, P16 (rebuild booking with slot-taken handling) | |
+| **4. Doctor** | D3–D7 incl. calendar and conflict popup | |
+| **5. Reception** | R3–R10: schedule board, search-first registration, walk-in booking, check-in, ID recovery | |
+| **6. Messaging** | Support requests, all chat screens, notifications for every role | |
+| **7. Clinic Admin** | C3–C14: management, schedules, settings, charts, reports | |
+| **8. Super Admin** | S2–S9: clinics, users & roles, audit logs, settings, security | |
+| **9. Integrations** | PayHere, exports, live updates, full device QA | |
+
+---
+
+## 8. Auth & security
+
+### Built in Phase 0
 
 | Piece | Where | Notes |
 | --- | --- | --- |
 | Access token (JWT HS256, 15 min) | `ml_at` httpOnly cookie, path `/` | Claims: `sub`, `role`, `clinicId`, `sid`, `mcp` |
 | Refresh token (JWT, separate key, 7 days) | `ml_rt` httpOnly cookie, path `/api/auth` | Rotated on every use; replaying an old one revokes the session |
-| MFA challenge (JWT, 5 min) | `ml_mfa` httpOnly cookie | 6-digit code, max 5 attempts, single use |
-| IP rate limiting | `lib/auth/rate-limit.ts` | Sliding window per IP: login 10/15 min (+5 per IP+email), MFA 10/15 min, refresh 60/15 min, API 120/min. 429 + `Retry-After` |
+| Code challenge (JWT, 5 min) | `ml_mfa` httpOnly cookie | 6-digit code, max 5 attempts, single use |
+| IP rate limiting | `lib/auth/rate-limit.ts` | Login 10/15 min (+5 per IP + email), code 10/15 min, refresh 60/15 min, API 120/min; 429 + `Retry-After` |
 | Route guard | `proxy.ts` | Checks token + role; expired → `/api/auth/refresh?next=` → back |
-| Server check | `requireRole()` / `getSession()` in `lib/auth/session.ts` | Also checks revocation + account status. Call in every page/handler |
+| Server check | `requireRole()` / `getSession()` in `lib/auth/session.ts` | Also checks revocation + account status |
 | Client fetch | `lib/api/client.ts` | 401 → one shared refresh → retry |
 | CSRF | SameSite=Lax cookies + Origin check on auth POSTs | |
 
-Endpoints: `POST /api/auth/login`, `POST /api/auth/mfa`, `POST|GET /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`.
+### Changes required by the screen spec (Phase 1–2)
 
-**Before production:** move sessions, MFA challenges and rate-limit counters from memory to MongoDB/Redis
-(in-memory only works on one server); send MFA codes via email/SMSlenz; set `TRUST_PROXY=1` behind a
-trusted proxy so rate limiting sees real client IPs.
+- Code step only for **Super Admin**; Doctor, Reception and Clinic Admin sign in with email + password.
+- **Patients:** Patient ID + one-time code (SMS or email); no password.
+- **Remember me:** longer refresh-token lifetime (proposed 30 days vs 7).
+- **Lockout** after repeated failures (staff password, Patient ID, codes), on top of IP rate limiting.
+- **Forced password change:** `proxy.ts` redirects every route to `/change-password` while `mcp` is set.
+- **Move to Express:** sessions, codes, lockouts and rate-limit counters move from memory to the backend
+  (MongoDB / Redis); Next.js forwards the client IP, and Express sets `trust proxy`.
+- Codes are delivered through SMSlenz / email instead of being shown on screen (mock mode only).
+
+---
+
+## 9. Open decisions
+
+1. **Booking steps:** allow the optional 4th Payment step? (`ui-ux-rules.md` §4.4 currently says exactly 3.)
+2. **Doctor search:** public browsing with sign-in to book, or patients only after sign-in?
+3. **Patient code channel:** choose SMS or email every time (P2b), or default to the preferred channel with
+   a "send to email instead" link?
+4. **Libraries:** approve react-hook-form, TanStack Table and Recharts?
+5. **Remember me lifetime:** 30 days?
+6. **Backend fixes** (from the backend review): restrict CORS, error / 404 handler, env validation, one
+   password-hash format (bcryptjs vs scrypt), `trust proxy`, root ESLint ignoring `backend/`.
