@@ -1,0 +1,8 @@
+$kind: collection
+description: Role-based local API testing collection. Credentials, codes, and tokens are blank environment values. Use a disposable backend and configure them before state-changing requests.
+auth:
+  - id: 89f901cc-07df-4c15-bafe-3069822f3dd6
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{accessToken}}"

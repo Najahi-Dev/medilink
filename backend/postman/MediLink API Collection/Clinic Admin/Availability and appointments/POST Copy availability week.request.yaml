@@ -1,0 +1,36 @@
+$kind: http-request
+description: |-
+  Purpose: Copy one week's weekly schedule
+  Access: Clinic admin
+url: "{{baseUrl}}/availability/copy-week"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "doctorId": "{{doctorId}}",
+      "sourceWeek": "{{sourceWeek}}",
+      "targetWeek": "{{targetWeek}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([201]);});
+      if(pm.response.headers.get('Content-Type')&&pm.response.headers.get('Content-Type').includes('text/csv')){pm.test('CSV content type',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv');});}else{
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload.success).to.eql(true);pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+      const data=payload.data||{};const user=data.user||data;
+      const accessToken=data.accessToken||user.accessToken;if(accessToken){pm.environment.set('accessToken',accessToken);if(user.role){const roleToken={patient:'patientToken',doctor:'doctorToken',receptionist:'receptionistToken',clinic_admin:'clinicAdminToken',super_admin:'superAdminToken'};if(roleToken[user.role])pm.environment.set(roleToken[user.role],accessToken);}if(pm.request.url.toString().includes('/mfa/verify-setup'))pm.environment.set('superAdminToken',accessToken);}
+      if(data.setupToken)pm.environment.set('setupToken',data.setupToken);if(data.challengeToken)pm.environment.set('challengeToken',data.challengeToken);if(user.patientId)pm.environment.set('patientId',user.patientId);if(data.id&&pm.request.url.toString().includes('/patients/register'))pm.environment.set('patientRecordId',data.id);
+      const record=data.membership||data.doctor||data.clinic||data.service||data.user||data.appointment||data.ticket||data.conversation||data.message||data.notification||(data.items&&data.items[0])||data;
+      const idKey=null;if(idKey&&record&&record._id)pm.environment.set(idKey,record._id);
+      if(data.freeSlots&&data.freeSlots.length)pm.environment.set('slotId',data.freeSlots[0]._id);
+      }
+    language: text/javascript
+order: 3000

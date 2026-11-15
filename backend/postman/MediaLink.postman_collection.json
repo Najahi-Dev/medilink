@@ -1,0 +1,164 @@
+{
+  "info": {
+    "_postman_id": "c1aa43c2-ef7e-41d3-83df-5e00d0446b26",
+    "name": "MediLink API",
+    "description": "MediLink REST API. Configure baseUrl and accessToken. Add JSON request bodies to write operations using backend/README.md and express-validator rules as reference.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "patientId", "value": "12345678" },
+    { "key": "clinicId", "value": "" },
+    { "key": "doctorId", "value": "" },
+    { "key": "serviceId", "value": "" },
+    { "key": "slotId", "value": "" },
+    { "key": "appointmentId", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "ticketId", "value": "" },
+    { "key": "conversationId", "value": "" },
+    { "key": "messageId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        { "name": "GET API health", "request": { "method": "GET", "url": "http://localhost:5000/api/health" } }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        { "name": "POST Patient register", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/register" } },
+        { "name": "POST Patient login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/login" } },
+        { "name": "POST Verify patient OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/verify-otp" } },
+        { "name": "POST Request Patient ID recovery", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/recover-id" } },
+        { "name": "POST Verify Patient ID recovery", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/recover-id/verify" } },
+        { "name": "POST Staff login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/login" } },
+        { "name": "POST Forgot staff password", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/forgot-password" } },
+        { "name": "POST Reset staff password", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/reset-password" } },
+        { "name": "POST Change staff password", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/change-password" } },
+        { "name": "POST Super-admin MFA login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/super-admin/mfa/login" } },
+        { "name": "POST Super-admin MFA setup QR", "request": { "method": "POST", "url": "{{baseUrl}}/auth/super-admin/mfa/setup" } },
+        { "name": "POST Verify MFA setup", "request": { "method": "POST", "url": "{{baseUrl}}/auth/super-admin/mfa/verify-setup" } },
+        { "name": "POST Regenerate backup codes", "request": { "method": "POST", "url": "{{baseUrl}}/auth/super-admin/mfa/backup-codes" } },
+        { "name": "POST Logout", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" } },
+        { "name": "GET Sessions", "request": { "method": "GET", "url": "{{baseUrl}}/auth/sessions" } },
+        { "name": "POST Logout all", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout-all" } },
+        { "name": "POST Request contact OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/contact/otp" } },
+        { "name": "POST Verify contact OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/contact/verify" } },
+        { "name": "PATCH Complete patient profile", "request": { "method": "PATCH", "url": "{{baseUrl}}/auth/patients/profile" } },
+        { "name": "GET Current user", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } }
+      ]
+    },
+    {
+      "name": "Clinics, users, and master data",
+      "item": [
+        { "name": "GET Clinics", "request": { "method": "GET", "url": "{{baseUrl}}/clinics?page=1&limit=20" } },
+        { "name": "POST Create clinic", "request": { "method": "POST", "url": "{{baseUrl}}/clinics" } },
+        { "name": "PATCH Update clinic", "request": { "method": "PATCH", "url": "{{baseUrl}}/clinics/{{clinicId}}" } },
+        { "name": "DELETE Deactivate clinic", "request": { "method": "DELETE", "url": "{{baseUrl}}/clinics/{{clinicId}}" } },
+        { "name": "PATCH Reactivate clinic", "request": { "method": "PATCH", "url": "{{baseUrl}}/clinics/{{clinicId}}/active" } },
+        { "name": "GET Specializations", "request": { "method": "GET", "url": "{{baseUrl}}/specializations?page=1&limit=20" } },
+        { "name": "POST Create specialization", "request": { "method": "POST", "url": "{{baseUrl}}/specializations" } },
+        { "name": "PATCH Update specialization", "request": { "method": "PATCH", "url": "{{baseUrl}}/specializations/{{userId}}" } },
+        { "name": "PATCH Specialization active state", "request": { "method": "PATCH", "url": "{{baseUrl}}/specializations/{{userId}}/active" } },
+        { "name": "GET Services", "request": { "method": "GET", "url": "{{baseUrl}}/services?page=1&limit=20" } },
+        { "name": "POST Create service", "request": { "method": "POST", "url": "{{baseUrl}}/services" } },
+        { "name": "PATCH Update service", "request": { "method": "PATCH", "url": "{{baseUrl}}/services/{{serviceId}}" } },
+        { "name": "PATCH Service active state", "request": { "method": "PATCH", "url": "{{baseUrl}}/services/{{serviceId}}/active" } },
+        { "name": "GET Doctors", "request": { "method": "GET", "url": "{{baseUrl}}/doctors?page=1&limit=20" } },
+        { "name": "GET Doctor profile (authenticated alias)", "request": { "method": "GET", "url": "{{baseUrl}}/doctors/{{doctorId}}" } },
+        { "name": "POST Create doctor", "request": { "method": "POST", "url": "{{baseUrl}}/doctors" } },
+        { "name": "PATCH Update doctor", "request": { "method": "PATCH", "url": "{{baseUrl}}/doctors/{{doctorId}}" } },
+        { "name": "DELETE Deactivate doctor", "request": { "method": "DELETE", "url": "{{baseUrl}}/doctors/{{doctorId}}" } },
+        { "name": "PATCH Reactivate doctor", "request": { "method": "PATCH", "url": "{{baseUrl}}/doctors/{{doctorId}}/active" } },
+        { "name": "GET Clinic staff", "request": { "method": "GET", "url": "{{baseUrl}}/staff?page=1&limit=20" } },
+        { "name": "POST Create receptionist", "request": { "method": "POST", "url": "{{baseUrl}}/staff/receptionists" } },
+        { "name": "POST Create clinic admin", "request": { "method": "POST", "url": "{{baseUrl}}/staff/clinic-admins" } },
+        { "name": "PATCH Update clinic staff", "request": { "method": "PATCH", "url": "{{baseUrl}}/staff/{{userId}}" } },
+        { "name": "GET Patients", "request": { "method": "GET", "url": "{{baseUrl}}/patients?page=1&limit=20" } },
+        { "name": "GET Search existing patient", "request": { "method": "GET", "url": "{{baseUrl}}/patients/search?search={{patientId}}&page=1&limit=20" } },
+        { "name": "POST Reception patient registration", "request": { "method": "POST", "url": "{{baseUrl}}/patients/register" } },
+        { "name": "GET Patient details", "request": { "method": "GET", "url": "{{baseUrl}}/patients/{{userId}}" } },
+        { "name": "PATCH Update patient", "request": { "method": "PATCH", "url": "{{baseUrl}}/patients/{{userId}}" } },
+        { "name": "PATCH Patient active state", "request": { "method": "PATCH", "url": "{{baseUrl}}/patients/{{userId}}/active" } },
+        { "name": "GET Users", "request": { "method": "GET", "url": "{{baseUrl}}/users?page=1&limit=20" } },
+        { "name": "GET User details", "request": { "method": "GET", "url": "{{baseUrl}}/users/{{userId}}" } },
+        { "name": "PATCH Change user role", "request": { "method": "PATCH", "url": "{{baseUrl}}/users/{{userId}}/role" } },
+        { "name": "POST Reset user password", "request": { "method": "POST", "url": "{{baseUrl}}/users/{{userId}}/reset-password" } },
+        { "name": "POST Force logout user", "request": { "method": "POST", "url": "{{baseUrl}}/users/{{userId}}/logout-all" } },
+        { "name": "PATCH User active state", "request": { "method": "PATCH", "url": "{{baseUrl}}/users/{{userId}}/active" } }
+      ]
+    },
+    {
+      "name": "Availability and appointments",
+      "item": [
+        { "name": "GET Search doctors", "request": { "method": "GET", "url": "{{baseUrl}}/search/doctors?page=1&limit=20" } },
+        { "name": "GET Search services", "request": { "method": "GET", "url": "{{baseUrl}}/search/services?page=1&limit=20" } },
+        { "name": "GET Doctor profile and free slots", "request": { "method": "GET", "url": "{{baseUrl}}/doctors/{{doctorId}}/profile?page=1&limit=20" } },
+        { "name": "GET Availability rules", "request": { "method": "GET", "url": "{{baseUrl}}/availability?page=1&limit=20" } },
+        { "name": "POST Hold slot", "request": { "method": "POST", "url": "{{baseUrl}}/slots/hold" } },
+        { "name": "POST Book appointment", "request": { "method": "POST", "url": "{{baseUrl}}/appointments" } },
+        { "name": "POST Reschedule appointment", "request": { "method": "POST", "url": "{{baseUrl}}/appointments/{{appointmentId}}/reschedule" } },
+        { "name": "POST Cancel appointment", "request": { "method": "POST", "url": "{{baseUrl}}/appointments/{{appointmentId}}/cancel" } },
+        { "name": "POST Change appointment status", "request": { "method": "POST", "url": "{{baseUrl}}/appointments/{{appointmentId}}/status" } },
+        { "name": "GET My appointments", "request": { "method": "GET", "url": "{{baseUrl}}/appointments/mine?group=upcoming&page=1&limit=20" } },
+        { "name": "GET Doctor appointments", "request": { "method": "GET", "url": "{{baseUrl}}/appointments/doctor/mine?page=1&limit=20" } },
+        { "name": "GET Reception clinic schedule", "request": { "method": "GET", "url": "{{baseUrl}}/appointments/schedule?page=1&limit=20" } },
+        { "name": "GET Print appointment slip", "request": { "method": "GET", "url": "{{baseUrl}}/appointments/{{appointmentId}}/print-slip" } },
+        { "name": "POST Save availability", "request": { "method": "POST", "url": "{{baseUrl}}/availability" } },
+        { "name": "POST Block doctor time", "request": { "method": "POST", "url": "{{baseUrl}}/availability/block" } },
+        { "name": "POST Generate time slots", "request": { "method": "POST", "url": "{{baseUrl}}/availability/generate-slots" } },
+        { "name": "GET Availability conflicts", "request": { "method": "GET", "url": "{{baseUrl}}/availability/{{doctorId}}/conflicts?startDate=2026-01-01&endDate=2026-01-07" } },
+        { "name": "POST Copy availability week", "request": { "method": "POST", "url": "{{baseUrl}}/availability/copy-week" } }
+      ]
+    },
+    {
+      "name": "Clinical, payments, support, and chat",
+      "item": [
+        { "name": "POST Save consultation record", "request": { "method": "POST", "url": "{{baseUrl}}/consultations" } },
+        { "name": "GET Patient consultation records", "request": { "method": "GET", "url": "{{baseUrl}}/consultations/mine?page=1&limit=20" } },
+        { "name": "POST Submit review", "request": { "method": "POST", "url": "{{baseUrl}}/reviews" } },
+        { "name": "POST Record payment", "request": { "method": "POST", "url": "{{baseUrl}}/payments" } },
+        { "name": "POST Gateway callback", "request": { "method": "POST", "url": "{{baseUrl}}/payments/gateway/callback" } },
+        { "name": "POST Create support ticket", "request": { "method": "POST", "url": "{{baseUrl}}/support/tickets" } },
+        { "name": "GET Support tickets", "request": { "method": "GET", "url": "{{baseUrl}}/support/tickets?page=1&limit=20" } },
+        { "name": "POST Reply to support ticket", "request": { "method": "POST", "url": "{{baseUrl}}/support/tickets/{{ticketId}}/reply" } },
+        { "name": "POST Ticket feedback", "request": { "method": "POST", "url": "{{baseUrl}}/support/tickets/{{ticketId}}/feedback" } },
+        { "name": "GET Support feedback summary", "request": { "method": "GET", "url": "{{baseUrl}}/support/feedback-summary" } },
+        { "name": "POST Create conversation", "request": { "method": "POST", "url": "{{baseUrl}}/conversations" } },
+        { "name": "GET Conversations", "request": { "method": "GET", "url": "{{baseUrl}}/conversations?page=1&limit=20" } },
+        { "name": "GET Conversation unread counts", "request": { "method": "GET", "url": "{{baseUrl}}/conversations/unread-counts" } },
+        { "name": "GET Conversation messages", "request": { "method": "GET", "url": "{{baseUrl}}/conversations/{{conversationId}}/messages?page=1&limit=20" } },
+        { "name": "POST Send conversation message", "request": { "method": "POST", "url": "{{baseUrl}}/conversations/{{conversationId}}/messages" } },
+        { "name": "POST Close conversation", "request": { "method": "POST", "url": "{{baseUrl}}/conversations/{{conversationId}}/close" } },
+        { "name": "POST Convert conversation to booking", "request": { "method": "POST", "url": "{{baseUrl}}/conversations/{{conversationId}}/convert-to-booking" } },
+        { "name": "POST Send announcement", "request": { "method": "POST", "url": "{{baseUrl}}/conversations/announcements" } }
+      ]
+    },
+    {
+      "name": "Notifications, settings, audit, and reports",
+      "item": [
+        { "name": "GET Notifications", "request": { "method": "GET", "url": "{{baseUrl}}/notifications?page=1&limit=20" } },
+        { "name": "GET Unread notification count", "request": { "method": "GET", "url": "{{baseUrl}}/notifications/unread-count" } },
+        { "name": "PATCH Mark all notifications read", "request": { "method": "PATCH", "url": "{{baseUrl}}/notifications/read-all" } },
+        { "name": "PATCH Mark notification read", "request": { "method": "PATCH", "url": "{{baseUrl}}/notifications/{{messageId}}/read" } },
+        { "name": "GET Settings", "request": { "method": "GET", "url": "{{baseUrl}}/settings" } },
+        { "name": "PUT Update setting", "request": { "method": "PUT", "url": "{{baseUrl}}/settings" } },
+        { "name": "GET Audit logs", "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs?page=1&limit=20" } },
+        { "name": "GET Export audit logs", "request": { "method": "GET", "url": "{{baseUrl}}/audit-logs/export" } },
+        { "name": "GET Doctor dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/reports/doctor-dashboard" } },
+        { "name": "GET Reception daily report", "request": { "method": "GET", "url": "{{baseUrl}}/reports/reception-daily" } },
+        { "name": "GET Reception daily CSV", "request": { "method": "GET", "url": "{{baseUrl}}/reports/reception-daily/export" } },
+        { "name": "GET Clinic report", "request": { "method": "GET", "url": "{{baseUrl}}/reports/clinic" } },
+        { "name": "GET System dashboard", "request": { "method": "GET", "url": "{{baseUrl}}/reports/system" } },
+        { "name": "GET System report CSV", "request": { "method": "GET", "url": "{{baseUrl}}/reports/system/export" } }
+      ]
+    }
+  ]
+}
