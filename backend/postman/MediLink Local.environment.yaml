@@ -1,0 +1,182 @@
+name: MediLink Local
+values:
+  - key: baseUrl
+    value: 'http://localhost:5000/api/v1'
+    description: Local API URL
+  - key: healthUrl
+    value: 'http://localhost:5000/api/health'
+    description: Local health URL
+  - key: accessToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: patientToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: doctorToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: receptionistToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: clinicAdminToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: superAdminToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: setupToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: challengeToken
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: otp
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: mfaCode
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: patientId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: patientEmail
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: patientNic
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: patientDateOfBirth
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: newPatientEmail
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: newPatientNic
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: newPatientMobile
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: staffEmail
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: staffPassword
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: newPassword
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: staffMobile
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: newStaffEmail
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: clinicId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: clinicName
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: clinicCode
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: newClinicCode
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: specializationId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: serviceId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: serviceName
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: doctorId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: staffId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: patientRecordId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: userId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: slotId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: replacementSlotId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: appointmentId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: ticketId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: crossClinicTicketId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: conversationId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: conversationParticipantId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: notificationId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: messageId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: crossClinicPatientId
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: paymentAmount
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: paymentReference
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: gatewaySignature
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: blockStartAt
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: blockEndAt
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: slotStartDate
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: slotEndDate
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: sourceWeek
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: targetWeek
+    value: ''
+    description: Configure for local testing only; never use production values.
+  - key: newDoctorEmail
+    value: ''
+    description: Configure with unique synthetic local test data.
+  - key: newReceptionistEmail
+    value: ''
+    description: Configure with unique synthetic local test data.
+  - key: newClinicAdminEmail
+    value: ''
+    description: Configure with unique synthetic local test data.
+  - key: receptionPatientEmail
+    value: ''
+    description: Configure with unique synthetic local test data.
+  - key: receptionPatientNic
+    value: ''
+    description: Configure with unique synthetic local test data.
+  - key: receptionPatientMobile
+    value: ''
+    description: Configure with unique synthetic local test data.
