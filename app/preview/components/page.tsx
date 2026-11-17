@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -35,6 +36,10 @@ import {
   ToastDemos,
 } from "@/components/preview/overlay-demos";
 import { ThemeScope } from "@/components/preview/theme-scope";
+import { SheetDemo, TypeToConfirmDemo } from "@/components/preview/admin-demos";
+import { DataTable, Pagination } from "@/components/admin/data-table";
+import { ExportButton } from "@/components/admin/export-button";
+import { TableToolbar } from "@/components/admin/table-toolbar";
 import { SiteHeader } from "@/components/site-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -63,11 +68,18 @@ const SECTIONS = [
   ["appointments", "Appointments"],
   ["navigation", "Navigation"],
   ["booking", "Booking"],
+  ["admin", "Admin building blocks"],
   ["overlays", "Dialogs, toasts & alerts"],
   ["feedback", "Loading"],
 ] as const;
 
 const BUTTON_VARIANTS = ["default", "outline", "secondary", "ghost", "destructive", "link"] as const;
+
+const SAMPLE_CLINICS = [
+  { name: "Central Clinic", code: "CEN", city: "Colombo", doctors: 12, active: true },
+  { name: "Kandy Branch", code: "KDY", city: "Kandy", doctors: 7, active: true },
+  { name: "Galle Branch", code: "GAL", city: "Galle", doctors: 0, active: false },
+];
 
 // Fixed sample data (no clock reads during render).
 const sample = (over: Partial<AppointmentView>): AppointmentView => ({
@@ -506,6 +518,58 @@ export default function ComponentsPreview() {
               </Demo>
               <Demo title="Review" source="components/booking/step-review.tsx">
                 <ReviewDemo />
+              </Demo>
+            </div>
+          </Section>
+
+          {/* ---------------- Admin (SA-0) ---------------- */}
+          <Section
+            id="admin"
+            title="Admin building blocks"
+            description="Used by the Super Admin and Clinic Admin screens. Table state lives in the URL; on phones each row becomes a card."
+          >
+            <Demo title="Toolbar: search + filters" source="components/admin/table-toolbar.tsx">
+              <Suspense fallback={<div className="h-20 animate-pulse rounded-xl bg-muted" />}>
+                <TableToolbar
+                  searchLabel="Search clinics"
+                  searchPlaceholder="Name, code or city"
+                  filters={[{ name: "status", label: "Status", allLabel: "All statuses", options: [{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }] }]}
+                >
+                  <ExportButton path="clinics" query="?format=csv" />
+                </TableToolbar>
+              </Suspense>
+            </Demo>
+            <Demo title="Data table + pagination" source="components/admin/data-table.tsx">
+              <div className="space-y-4">
+                <DataTable
+                  caption="Example clinics"
+                  rows={SAMPLE_CLINICS}
+                  rowKey={(row) => row.code}
+                  sort={{ by: "name", order: "asc" }}
+                  sortHref={(by, order) => `/preview/components?sortBy=${by}&sortOrder=${order}#admin`}
+                  columns={[
+                    { key: "name", header: "Clinic", sortKey: "name", primary: true, cell: (row) => row.name },
+                    { key: "code", header: "Code", cell: (row) => <span className="font-mono">{row.code}</span> },
+                    { key: "city", header: "City", sortKey: "city", cell: (row) => row.city },
+                    { key: "doctors", header: "Doctors", align: "right", cell: (row) => <span className="tabular">{row.doctors}</span> },
+                    { key: "status", header: "Status", cell: (row) => <StatusBadge status={row.active ? "confirmed" : "cancelled"}>{row.active ? "Active" : "Inactive"}</StatusBadge> },
+                  ]}
+                  actions={(row) => (
+                    <Link href="#admin" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={`Open ${row.name}`}>
+                      <ArrowRight aria-hidden />
+                    </Link>
+                  )}
+                  empty={<EmptyState icon={Search} title="No clinics match your filters." />}
+                />
+                <Pagination page={2} pages={7} total={132} limit={20} pageHref={(page) => `/preview/components?page=${page}#admin`} />
+              </div>
+            </Demo>
+            <div className="grid gap-5 lg:grid-cols-2">
+              <Demo title="Side panel" source="components/ui/sheet.tsx">
+                <SheetDemo />
+              </Demo>
+              <Demo title="Type-to-confirm" source='<ConfirmDialog requireText="…" />'>
+                <TypeToConfirmDemo />
               </Demo>
             </div>
           </Section>

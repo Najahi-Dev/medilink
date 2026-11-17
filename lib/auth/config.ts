@@ -1,20 +1,24 @@
-// Token lifetimes and cookie names. Imported by proxy.ts, so keep this free of Node-only APIs.
-
-export const ACCESS_TOKEN_TTL_SEC = 15 * 60; // 15 minutes
-export const REFRESH_TOKEN_TTL_SEC = 7 * 24 * 60 * 60; // 7 days
-export const MFA_CHALLENGE_TTL_SEC = 5 * 60; // 5 minutes
-export const MFA_MAX_ATTEMPTS = 5;
+// Cookie names and settings shared by proxy.ts, Route Handlers and Server Components.
+// Keep this free of Node-only APIs (proxy.ts imports it).
+//
+// The browser never sees backend tokens: they live in httpOnly cookies on the Next.js origin,
+// and Next.js forwards them to the Express API server-side.
 
 export const COOKIE = {
+  /** Backend access token (15 min). */
   access: "ml_at",
+  /** Backend refresh token. Sent only to /api routes (refresh, logout, API pass-through). */
   refresh: "ml_rt",
-  mfa: "ml_mfa",
+  /** Super-admin MFA challenge or setup token between the password and code steps. */
+  challenge: "ml_ch",
+  /** Set while the account must change its temporary password; proxy.ts gates every page on it. */
+  mustChangePassword: "ml_mcp",
 } as const;
 
-/** The refresh cookie is only sent to the auth endpoints, never to pages or other APIs. */
-export const REFRESH_COOKIE_PATH = "/api/auth";
+export const REFRESH_COOKIE_PATH = "/api";
+export const CHALLENGE_COOKIE_PATH = "/api/auth";
 
-export const JWT_ISSUER = "medilink";
-export const JWT_AUDIENCE = "medilink-web";
+/** Refresh slightly early so a token never expires between proxy.ts and the backend call. */
+export const ACCESS_TOKEN_SKEW_SEC = 30;
 
 export const isProd = process.env.NODE_ENV === "production";

@@ -28,7 +28,7 @@ export type NavItem = {
   label: string;
   icon: LucideIcon;
   /** Build phase from docs/system-workflow.md; shown on placeholder screens. */
-  phase: number;
+  phase: number | string;
 };
 
 export const NAV: Record<Role, NavItem[]> = {
@@ -72,13 +72,14 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/profile", label: "Profile", icon: UserRound, phase: 6 },
   ],
   super_admin: [
-    { href: "/super-admin", label: "Overview", icon: LayoutDashboard, phase: 7 },
-    { href: "/super-admin/clinics", label: "Clinics", icon: Building2, phase: 7 },
-    { href: "/super-admin/users", label: "Users & roles", icon: Users, phase: 7 },
-    { href: "/super-admin/reports", label: "Reports", icon: BarChart3, phase: 7 },
-    { href: "/super-admin/audit-logs", label: "Audit logs", icon: FileClock, phase: 7 },
-    { href: "/super-admin/settings", label: "System settings", icon: Settings, phase: 7 },
-    { href: "/super-admin/security", label: "Security", icon: ShieldCheck, phase: 7 },
+    { href: "/super-admin", label: "Overview", icon: LayoutDashboard, phase: "SA-6" },
+    { href: "/super-admin/clinics", label: "Clinics", icon: Building2, phase: "SA-2" },
+    { href: "/super-admin/clinic-admins", label: "Clinic admins", icon: UserCog, phase: "SA-3" },
+    { href: "/super-admin/users", label: "Users & roles", icon: Users, phase: "SA-4" },
+    { href: "/super-admin/reports", label: "Reports", icon: BarChart3, phase: "SA-7" },
+    { href: "/super-admin/audit-logs", label: "Audit logs", icon: FileClock, phase: "SA-5" },
+    { href: "/super-admin/settings", label: "System settings", icon: Settings, phase: "SA-8" },
+    { href: "/super-admin/profile", label: "Profile & security", icon: ShieldCheck, phase: "SA-1" },
   ],
 };
 

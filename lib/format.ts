@@ -44,3 +44,13 @@ export const formatDateTime = (iso: string | Date) =>
 
 const count = new Intl.NumberFormat(LOCALE);
 export const formatCount = (n: number) => count.format(n);
+
+const weekdayLong = new Intl.DateTimeFormat(LOCALE, { weekday: "long", timeZone: "UTC" });
+/** Day name for a day-of-week number (0 = Sunday … 6 = Saturday), e.g. 1 → "Monday". */
+export const formatDayOfWeek = (dayOfWeek: number) => weekdayLong.format(new Date(Date.UTC(2023, 0, 1 + dayOfWeek)));
+
+/** "08:30" (24-hour clock) → locale clock time, e.g. "8:30 AM". */
+export const formatClockTime = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? formatMinutes(h * 60 + m) : hhmm;
+};
