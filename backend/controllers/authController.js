@@ -11,17 +11,19 @@ const response = require("../utils/response");
 const { writeAudit } = require("../services/auditService");
 const { sendEmail } = require("../services/emailService");
 const { sendSms } = require("../services/smsService");
+const { issueSession, rotateSession } = require("../services/tokenService");
+const { runInBackground } = require("../services/notificationService");
 
 const staffRoles = ["doctor", "receptionist", "clinic_admin"];
 const otpExpiry = () => new Date(Date.now() + (Number(process.env.OTP_EXPIRES_MINUTES) || 5) * 60_000);
 const makeOtp = () => String(crypto.randomInt(100000, 1000000));
-const challengeFor = async (user, purpose) => {
+const challengeFor = async (user, purpose, { rememberMe = false } = {}) => {
   const jti = crypto.randomUUID();
   user.mfaChallengeId = jti;
   user.mfaChallengeExpiresAt = new Date(Date.now() + 5 * 60_000);
   await user.save();
   return jwt.sign(
-    { sub: String(user._id), purpose, sv: user.sessionVersion, jti },
+    { sub: String(user._id), purpose, sv: user.sessionVersion, jti, rm: Boolean(rememberMe) },
     process.env.JWT_ACCESS_SECRET,
     { expiresIn: "5m" },
   );
@@ -64,24 +66,13 @@ const safeUser = (user) => ({
   mustChangePassword: user.mustChangePassword,
   isProfileComplete: user.isProfileComplete,
 });
-const accessToken = async (user, req) => {
-  const tokenId = crypto.randomUUID();
-  const expiresIn = process.env.JWT_ACCESS_EXPIRES_IN || "15m";
-  const token = jwt.sign(
-    { sub: String(user._id), role: user.role, sv: user.sessionVersion, jti: tokenId },
-    process.env.JWT_ACCESS_SECRET,
-    { expiresIn },
-  );
-  const claims = jwt.decode(token);
-  await LoginSession.create({
-    userId: user._id,
-    tokenId,
-    ip: req.ip,
-    userAgent: req.get("user-agent"),
-    expiresAt: new Date(claims.exp * 1000),
-  });
-  return token;
+const rememberMeFromChallenge = (token) => Boolean(jwt.decode(token)?.rm);
+const maskEmail = (email) => {
+  if (!email) return null;
+  const [name, domain] = email.split("@");
+  return `${name.slice(0, 1)}${"*".repeat(Math.max(1, name.length - 1))}@${domain}`;
 };
+const maskMobile = (mobile) => (mobile ? `${mobile.slice(0, 2)}***${mobile.slice(-2)}` : null);
 const verifyLoginAllowed = (user) => {
   if (!user.isActive) throw new AppError("Account is inactive", 403);
   if (user.lockUntil && user.lockUntil > new Date()) throw new AppError("Account temporarily locked", 423);
@@ -123,26 +114,29 @@ const sendOtp = async (user, purpose, channel = "email", destination) => {
 const checkOtp = async (user, code, purpose, req) => {
   if (!user.otpHash || user.otpPurpose !== purpose || !user.otpExpiresAt || user.otpExpiresAt < new Date()) {
     await writeAudit(req, { action: "auth.otp.failed", entity: "User", entityId: user._id, flagged: true });
-    throw new AppError("Invalid or expired verification code", 400);
+    throw new AppError("Invalid or expired verification code", 400, "OTP_INVALID");
   }
+  // Too many wrong codes invalidates the code (the user asks for a new one). It never locks the
+  // account: otherwise anyone who knows a Patient ID could lock that patient out.
   if (user.otpAttempts >= (Number(process.env.OTP_MAX_ATTEMPTS) || 5)) {
-    user.lockUntil = new Date(Date.now() + 15 * 60_000);
     user.otpHash = undefined;
+    user.otpExpiresAt = undefined;
     await user.save();
-    await writeAudit(req, { action: "auth.otp.locked", entity: "User", entityId: user._id, flagged: true });
-    throw new AppError("Too many attempts. Account temporarily locked", 423);
+    await writeAudit(req, { action: "auth.otp.exhausted", entity: "User", entityId: user._id, flagged: true });
+    throw new AppError("Too many incorrect codes. Request a new code.", 400, "OTP_EXHAUSTED");
   }
   const valid = await bcrypt.compare(code, user.otpHash);
   if (!valid) {
     user.otpAttempts += 1;
-    if (user.otpAttempts >= (Number(process.env.OTP_MAX_ATTEMPTS) || 5)) {
-      user.lockUntil = new Date(Date.now() + 15 * 60_000);
+    const exhausted = user.otpAttempts >= (Number(process.env.OTP_MAX_ATTEMPTS) || 5);
+    if (exhausted) {
       user.otpHash = undefined;
+      user.otpExpiresAt = undefined;
     }
     await user.save();
     await writeAudit(req, { action: "auth.otp.failed", entity: "User", entityId: user._id, after: { otpAttempts: user.otpAttempts }, flagged: true });
-    if (user.lockUntil && user.lockUntil > new Date()) throw new AppError("Too many attempts. Account temporarily locked", 423);
-    throw new AppError("Invalid or expired verification code", 400);
+    if (exhausted) throw new AppError("Too many incorrect codes. Request a new code.", 400, "OTP_EXHAUSTED");
+    throw new AppError("Invalid or expired verification code", 400, "OTP_INVALID");
   }
   user.otpHash = undefined;
   user.otpExpiresAt = undefined;
@@ -155,7 +149,7 @@ exports.patientRegister = asyncHandler(async (req, res) => {
   const { name, email, nic, mobile, dateOfBirth } = req.body;
   const duplicate = await User.findOne({
     $or: [{ email: email.toLowerCase() }, { nic: nic.toUpperCase() }, { mobile }],
-  }).select("patientId name email mobile nic");
+  }).select("patientId name email mobile nic role");
   if (duplicate) {
     return response(res, 409, "An existing patient matches these details", {
       duplicateWarning: true,
@@ -164,6 +158,17 @@ exports.patientRegister = asyncHandler(async (req, res) => {
         ...(duplicate.nic === nic.toUpperCase() ? ["nic"] : []),
         ...(duplicate.mobile === mobile ? ["mobile"] : []),
       ],
+      // Reception (the clinic-scoped staff route) gets the matching patient so it can book for them
+      // instead of creating a duplicate. The public registration form never learns who matched.
+      ...(req.clinicId && duplicate.role === "patient" ? {
+        existingPatient: {
+          id: duplicate._id,
+          name: duplicate.name,
+          patientId: duplicate.patientId,
+          email: maskEmail(duplicate.email),
+          mobile: maskMobile(duplicate.mobile),
+        },
+      } : {}),
     });
   }
   let patient;
@@ -184,10 +189,9 @@ exports.patientRegister = asyncHandler(async (req, res) => {
   }
   const patientIdText = `Your MediLink Patient ID is ${patient.patientId}`;
   await writeAudit(req, { action: "patient.register", entity: "User", entityId: patient._id, after: patient });
-  const deliveries = [];
-  if (patient.email) deliveries.push(sendEmail(patient.email, "Your MediLink Patient ID", patientIdText));
-  if (patient.mobile) deliveries.push(sendSms(patient.mobile, patientIdText));
-  await Promise.all(deliveries);
+  // The ID is also shown on screen, so a slow or failing SMS/email provider must not fail registration.
+  if (patient.email) runInBackground("patient-id-email", () => sendEmail(patient.email, "Your MediLink Patient ID", patientIdText));
+  if (patient.mobile) runInBackground("patient-id-sms", () => sendSms(patient.mobile, patientIdText));
   return response(res, 201, "Patient registered. Patient ID sent to registered contacts.", safeUser(patient));
 });
 
@@ -201,7 +205,12 @@ exports.patientLogin = asyncHandler(async (req, res) => {
   verifyLoginAllowed(user);
   await sendOtp(user, "patient_login", req.body.channel || "email");
   await writeAudit(req, { action: "auth.patient.otp_sent", entity: "User", entityId: user._id });
-  return response(res, 200, "Verification code sent", { destination: req.body.channel === "sms" ? "mobile" : "email" });
+  const channel = req.body.channel === "sms" ? "sms" : "email";
+  return response(res, 200, "Verification code sent", {
+    channel,
+    destination: channel === "sms" ? "mobile" : "email",
+    maskedDestination: channel === "sms" ? maskMobile(user.mobile) : maskEmail(user.email),
+  });
 });
 
 exports.patientVerifyOtp = asyncHandler(async (req, res) => {
@@ -213,7 +222,8 @@ exports.patientVerifyOtp = asyncHandler(async (req, res) => {
   user.lockUntil = undefined;
   user.lastLoginAt = new Date();
   await user.save();
-  return response(res, 200, "Login successful", { accessToken: await accessToken(user, req), user: safeUser(user) });
+  const tokens = await issueSession(user, req, { rememberMe: req.body.rememberMe === true });
+  return response(res, 200, "Login successful", { ...tokens, user: safeUser(user) });
 });
 
 exports.resendPatientId = asyncHandler(async (req, res) => {
@@ -271,7 +281,7 @@ exports.staffLogin = asyncHandler(async (req, res) => {
   user.lockUntil = undefined;
   await user.save();
   if (user.role === "super_admin") {
-    const challenge = await challengeFor(user, user.mfaEnabled ? "mfa_challenge" : "mfa_setup");
+    const challenge = await challengeFor(user, user.mfaEnabled ? "mfa_challenge" : "mfa_setup", { rememberMe: req.body.rememberMe === true });
     if (!user.mfaEnabled) return response(res, 200, "MFA setup required", { setupToken: challenge, requiresMfaSetup: true });
     return response(res, 200, "MFA verification required", { challengeToken: challenge, requiresMfa: true });
   }
@@ -279,10 +289,8 @@ exports.staffLogin = asyncHandler(async (req, res) => {
     user.lastLoginAt = new Date();
     await user.save();
   }
-  return response(res, 200, "Login successful", {
-    accessToken: await accessToken(user, req),
-    user: safeUser(user),
-  });
+  const tokens = await issueSession(user, req, { rememberMe: req.body.rememberMe === true });
+  return response(res, 200, "Login successful", { ...tokens, user: safeUser(user) });
 });
 
 exports.changePassword = asyncHandler(async (req, res) => {
@@ -358,7 +366,8 @@ exports.verifyMfaSetup = asyncHandler(async (req, res) => {
   user.mfaEnabled = true;
   await user.save();
   await writeAudit(req, { action: "auth.mfa.enabled", entity: "User", entityId: user._id, flagged: true });
-  return response(res, 200, "MFA enabled. Store the backup codes securely.", { backupCodes, accessToken: await accessToken(user, req) });
+  const tokens = await issueSession(user, req, { rememberMe: rememberMeFromChallenge(req.body.setupToken) });
+  return response(res, 200, "MFA enabled. Store the backup codes securely.", { backupCodes, ...tokens, user: safeUser(user) });
 });
 
 exports.verifyMfaLogin = asyncHandler(async (req, res) => {
@@ -382,7 +391,8 @@ exports.verifyMfaLogin = asyncHandler(async (req, res) => {
   user.lockUntil = undefined;
   await user.save();
   await writeAudit(req, { action: "auth.mfa.login", entity: "User", entityId: user._id });
-  return response(res, 200, "Login successful", { accessToken: await accessToken(user, req), user: safeUser(user) });
+  const tokens = await issueSession(user, req, { rememberMe: rememberMeFromChallenge(req.body.challengeToken) });
+  return response(res, 200, "Login successful", { ...tokens, user: safeUser(user) });
 });
 
 exports.regenerateBackupCodes = asyncHandler(async (req, res) => {
@@ -400,12 +410,17 @@ exports.listSessions = asyncHandler(async (req, res) => {
     .select("ip userAgent createdAt lastUsedAt expiresAt tokenId")
     .sort({ lastUsedAt: -1 })
     .lean();
-  return response(res, 200, "Active sessions", sessions.map(({ tokenId, ...session }) => ({ ...session, current: tokenId === req.auth.jti })));
+  return response(res, 200, "Active sessions", sessions.map(({ tokenId, ...session }) => ({ ...session, current: tokenId === req.auth.sid })));
 });
 
 exports.logout = asyncHandler(async (req, res) => {
-  await LoginSession.updateOne({ userId: req.user._id, tokenId: req.auth.jti }, { $set: { revokedAt: new Date() } });
+  await LoginSession.updateOne({ userId: req.user._id, tokenId: req.auth.sid }, { $set: { revokedAt: new Date() } });
   return response(res, 200, "Logged out", null);
+});
+
+exports.refresh = asyncHandler(async (req, res) => {
+  const { tokens, user } = await rotateSession(req.body.refreshToken, req);
+  return response(res, 200, "Session refreshed", { ...tokens, user: safeUser(user) });
 });
 
 exports.logoutAll = asyncHandler(async (req, res) => {
@@ -455,7 +470,7 @@ exports.validators = {
     body("dateOfBirth").isISO8601().toDate(),
   ],
   patientLogin: [body("patientId").matches(/^\d{8}$/), body("channel").optional().isIn(["email", "sms"])],
-  otpVerify: [body("patientId").matches(/^\d{8}$/), body("otp").matches(/^\d{6}$/)],
+  otpVerify: [body("patientId").matches(/^\d{8}$/), body("otp").matches(/^\d{6}$/), body("rememberMe").optional().isBoolean().toBoolean()],
   recovery: [body("nic").trim().notEmpty(), body("dateOfBirth").isISO8601().toDate(), body("channel").isIn(["email", "sms"])],
   recoveryVerify: [body("nic").trim().notEmpty(), body("dateOfBirth").isISO8601().toDate(), body("channel").isIn(["email", "sms"]), body("otp").matches(/^\d{6}$/)],
   patientContact: [
@@ -470,7 +485,8 @@ exports.validators = {
     body("otp").matches(/^\d{6}$/),
   ],
   profile: [body("name").optional().trim().isLength({ min: 2, max: 120 }), body("email").not().exists(), body("mobile").not().exists()],
-  staffLogin: [body("email").isEmail().normalizeEmail(), body("password").isString().notEmpty()],
+  staffLogin: [body("email").isEmail().normalizeEmail(), body("password").isString().notEmpty(), body("rememberMe").optional().isBoolean().toBoolean()],
+  refresh: [body("refreshToken").isString().notEmpty()],
   password: [
     body("currentPassword").optional().isString().notEmpty(),
     body("newPassword").isStrongPassword({ minLength: 10 }),

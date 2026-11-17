@@ -27,6 +27,7 @@ const pagination = require("../utils/pagination");
 const { writeAudit } = require("../services/auditService");
 const { notifyUser } = require("../services/notificationService");
 const { bookAppointment, cancelAppointment, rescheduleAppointment } = require("../services/bookingService");
+const { checkoutFields, verifyNotification, paymentStatusFor, formatAmount } = require("../services/payhereService");
 
 const clinicFilter = (req) => (req.clinicId ? { clinicId: req.clinicId } : {});
 const csv = (records) => {
@@ -155,6 +156,72 @@ exports.gatewayCallback = asyncHandler(async (req, res) => {
   );
   if (!payment) throw new AppError("Pending gateway payment not found", 404);
   return response(res, 200, "Gateway callback processed", { paymentId: payment._id, status: payment.status });
+});
+
+// ---------- PayHere ----------
+
+/** Start an online payment for the patient's own appointment; returns the PayHere form fields. */
+exports.payhereCheckout = asyncHandler(async (req, res) => {
+  const appointment = await Appointment.findOne({ _id: req.body.appointmentId, patientId: req.user._id })
+    .populate("serviceId", "name price")
+    .populate("clinicId", "name address");
+  if (!appointment) throw new AppError("Appointment not found", 404);
+  if (["cancelled", "no_show"].includes(appointment.status)) throw new AppError("This appointment can no longer be paid", 409);
+  const amount = Number(appointment.serviceId?.price);
+  if (!amount || amount <= 0) throw new AppError("This appointment has no online fee to pay", 422, "NO_FEE");
+  if (await Payment.exists({ appointmentId: appointment._id, status: "paid" })) {
+    throw new AppError("This appointment is already paid", 409, "ALREADY_PAID");
+  }
+
+  // Reuse an open PayHere attempt so retries don't create duplicate orders.
+  let payment = await Payment.findOne({ appointmentId: appointment._id, gateway: "payhere", status: "pending" });
+  if (!payment) {
+    payment = new Payment({
+      appointmentId: appointment._id,
+      patientId: appointment.patientId,
+      amount,
+      currency: "LKR",
+      method: "gateway",
+      gateway: "payhere",
+      status: "pending",
+    });
+    payment.reference = String(payment._id);
+    await payment.save();
+  }
+  const checkout = checkoutFields({
+    orderId: payment.reference,
+    amount: payment.amount,
+    currency: payment.currency,
+    items: appointment.serviceId?.name || "Consultation",
+    patient: req.user,
+    clinic: appointment.clinicId,
+  });
+  await writeAudit(req, { action: "payment.payhere.checkout", entity: "Payment", entityId: payment._id, after: payment, clinicId: appointment.clinicId?._id });
+  return response(res, 200, "PayHere checkout ready", { paymentId: payment._id, ...checkout });
+});
+
+/** PayHere server-to-server notification (notify_url). Public, verified by md5sig. */
+exports.payhereNotify = asyncHandler(async (req, res) => {
+  const notification = verifyNotification(req.body);
+  const payment = await Payment.findOne({ reference: notification.orderId, gateway: "payhere" });
+  if (!payment) throw new AppError("Payment not found", 404, "PAYHERE_UNKNOWN_ORDER");
+  if (notification.currency !== payment.currency || notification.amount !== formatAmount(payment.amount)) {
+    await writeAudit(req, { action: "payment.payhere.mismatch", entity: "Payment", entityId: payment._id, after: notification, flagged: true });
+    throw new AppError("Amount or currency does not match the order", 400, "PAYHERE_MISMATCH");
+  }
+  const nextStatus = paymentStatusFor(notification.statusCode);
+  const before = payment.toObject();
+  // A confirmed payment is final; only a chargeback (-3) may change it afterwards.
+  if (payment.status !== "paid" || nextStatus === "refunded") {
+    payment.status = nextStatus;
+    if (nextStatus === "paid") payment.paidAt = new Date();
+  }
+  payment.gatewayPaymentId = notification.paymentId || payment.gatewayPaymentId;
+  payment.gatewayStatusCode = notification.statusCode;
+  payment.gatewayMethod = notification.method || payment.gatewayMethod;
+  await payment.save();
+  await writeAudit(req, { action: `payment.payhere.${payment.status}`, entity: "Payment", entityId: payment._id, before, after: payment });
+  return response(res, 200, "Notification processed", { paymentId: payment._id, status: payment.status });
 });
 
 exports.createTicket = asyncHandler(async (req, res) => {
@@ -286,12 +353,13 @@ exports.sendMessage = asyncHandler(async (req, res) => {
   await conversation.save();
   const recipientIds = conversation.participants.filter((id) => String(id) !== String(req.user._id));
   const recipients = await User.find({ _id: { $in: recipientIds }, isActive: true });
+  // In-app only: an SMS + email for every chat message would be noisy and costly.
   await Promise.all(recipients.map((user) => notifyUser(user, {
     type: "chat.message",
     title: "New message",
     body: "You have a new MediLink message.",
     data: { conversationId: conversation._id },
-  })));
+  }, { external: false })));
   return response(res, 201, "Message sent", message);
 });
 

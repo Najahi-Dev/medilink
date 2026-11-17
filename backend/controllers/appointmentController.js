@@ -13,8 +13,11 @@ const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
 const pagination = require("../utils/pagination");
 const { writeAudit } = require("../services/auditService");
-const { notifyUser } = require("../services/notificationService");
 const { holdSlot, bookAppointment, cancelAppointment, rescheduleAppointment } = require("../services/bookingService");
+const { runInBackground } = require("../services/notificationService");
+const { applyTimeOff } = require("../services/scheduleService");
+const { generateSlotsForDoctor, ensureRollingSlotsForDoctor } = require("../services/slotService");
+const { parseTime, toDateWithMinutes, overlaps, clinicOpen } = require("../utils/schedule");
 
 // ASSUMPTION: Date range inputs are clinic calendar dates; weekly clock times use the clinic timezone.
 // ASSUMPTION: Clinics without configured opening hours are treated as open every day.
@@ -361,50 +364,6 @@ exports.printSlip = asyncHandler(async (req, res) => {
   return response(res, 200, "Print slip data", appointment);
 });
 
-const parseTime = (time) => {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time || "");
-  if (!match) throw new AppError("Time must use HH:mm (24-hour) format", 422);
-  return Number(match[1]) * 60 + Number(match[2]);
-};
-const toDateWithMinutes = (day, minutes, timezone) => {
-  const year = day.getUTCFullYear();
-  const month = day.getUTCMonth() + 1;
-  const date = day.getUTCDate();
-  const hour = Math.floor(minutes / 60);
-  const minute = minutes % 60;
-  const targetAsUtc = Date.UTC(year, month - 1, date, hour, minute);
-  let timestamp = targetAsUtc;
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone || "UTC",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const parts = Object.fromEntries(formatter.formatToParts(new Date(timestamp))
-      .filter((part) => part.type !== "literal")
-      .map(({ type, value }) => [type, Number(value)]));
-    const representedAsUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
-    const difference = targetAsUtc - representedAsUtc;
-    timestamp += difference;
-    if (difference === 0) break;
-  }
-  return new Date(timestamp);
-};
-const overlaps = (aStart, aEnd, bStart, bEnd) => aStart < bEnd && bStart < aEnd;
-const clinicOpen = (clinic, day, start, end) => {
-  const dayStart = new Date(day);
-  dayStart.setUTCHours(0, 0, 0, 0);
-  if (clinic.holidays?.some((holiday) => new Date(holiday).toISOString().slice(0, 10) === dayStart.toISOString().slice(0, 10))) return false;
-  const hours = clinic.openingHours?.find((item) => Number(item.dayOfWeek) === dayStart.getUTCDay());
-  if (!hours) return !clinic.openingHours?.length;
-  if (hours.isClosed) return false;
-  return start >= parseTime(hours.open) && end <= parseTime(hours.close);
-};
-
 exports.saveAvailability = asyncHandler(async (req, res) => {
   const doctor = req.user.role === "doctor"
     ? await Doctor.findOne({ userId: req.user._id, isActive: true })
@@ -421,51 +380,44 @@ exports.saveAvailability = asyncHandler(async (req, res) => {
     const existing = await DoctorAvailability.find({ doctorId: doctor._id, type: "weekly", dayOfWeek: req.body.dayOfWeek, isActive: true }).lean();
     const overlap = existing.find((rule) => overlaps(startMinute, endMinute, parseTime(rule.startTime), parseTime(rule.endTime)));
     if (overlap) throw new AppError("Weekly availability overlaps an existing schedule", 409);
-  } else if (new Date(req.body.endAt) <= new Date(req.body.startAt)) {
-    throw new AppError("Availability end must be after start", 422);
+  } else {
+    // Leave / blocked time: same conflict handling as the block endpoint (screen D7).
+    const result = await applyTimeOff({
+      req,
+      doctor,
+      type: req.body.type,
+      startAt: req.body.startAt,
+      endAt: req.body.endAt,
+      reason: req.body.reason,
+      action: req.body.action,
+    });
+    if (result.outcome === "cancelled") {
+      return response(res, 200, "No changes made", { affectedAppointments: result.affectedAppointments });
+    }
+    return response(res, 201, "Time off saved", result.block);
   }
-  const availability = await DoctorAvailability.create({ ...req.body, clinicId: doctor.clinicId });
+  const { action: _action, ...fields } = req.body;
+  const availability = await DoctorAvailability.create({ ...fields, clinicId: doctor.clinicId });
   await writeAudit(req, { action: `availability.${availability.type}.created`, entity: "DoctorAvailability", entityId: availability._id, after: availability, clinicId: doctor.clinicId });
+  // Make the new hours bookable straight away instead of waiting for the daily slot job.
+  runInBackground("slots:availability", () => ensureRollingSlotsForDoctor(doctor));
   return response(res, 201, "Availability saved", availability);
 });
 
 exports.blockDoctorTime = asyncHandler(async (req, res) => {
-  const { doctorId, startAt, endAt, action, reason } = req.body;
+  const { doctorId, startAt, endAt, action, reason, type } = req.body;
   const doctor = await Doctor.findById(doctorId);
   if (!doctor || (isClinicRole(req) && String(doctor.clinicId) !== String(req.clinicId))) throw new AppError("Doctor not found in this clinic", 404);
-  const start = new Date(startAt);
-  const end = new Date(endAt);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) throw new AppError("Invalid block time range", 422);
-  const affectedAppointments = await Appointment.find({
-    doctorId,
-    startsAt: { $lt: end },
-    endsAt: { $gt: start },
-    status: { $in: ["pending", "confirmed", "arrived"] },
-  }).populate("patientId", "name email mobile").lean();
-  if (affectedAppointments.length && action === "reschedule_first") {
-    return response(res, 409, "Reschedule affected appointments before blocking this time", { affectedAppointments });
+  if (req.user.role === "doctor" && String(doctor.userId) !== String(req.user._id)) {
+    throw new AppError("Doctors can only block their own time", 403);
   }
-  if (action === "cancel_block") return response(res, 200, "Block cancelled; no changes made", { affectedAppointments });
-  if (!["block_notify", "reschedule_first", "cancel_block"].includes(action)) throw new AppError("Invalid block action", 422);
-  const block = await DoctorAvailability.create({
-    doctorId,
-    clinicId: doctor.clinicId,
-    type: "block",
-    startAt: start,
-    endAt: end,
-    reason,
-  });
-  await TimeSlot.updateMany({ doctorId, startsAt: { $lt: end }, endsAt: { $gt: start }, status: "available" }, { $set: { status: "blocked" } });
-  for (const appointment of affectedAppointments) {
-    await notifyUser(appointment.patientId, {
-      type: "appointment.schedule_conflict",
-      title: "Doctor schedule changed",
-      body: `Please contact the clinic regarding your appointment at ${new Date(appointment.startsAt).toISOString()}.`,
-      data: { appointmentId: appointment._id, reason },
-    });
+  const result = await applyTimeOff({ req, doctor, type: type || "block", startAt, endAt, reason, action });
+  if (result.outcome === "cancelled") {
+    return response(res, 200, "Block cancelled; no changes made", { affectedAppointments: result.affectedAppointments });
   }
-  await writeAudit(req, { action: "doctor.time.blocked", entity: "DoctorAvailability", entityId: block._id, after: { block, affectedCount: affectedAppointments.length }, clinicId: doctor.clinicId });
-  return response(res, 201, "Time blocked and affected patients notified", { block, affectedAppointments });
+  return response(res, 201, result.affectedAppointments.length
+    ? "Time blocked and affected patients notified"
+    : "Time blocked", { block: result.block, affectedAppointments: result.affectedAppointments });
 });
 
 exports.generateSlots = asyncHandler(async (req, res) => {
@@ -483,46 +435,15 @@ exports.generateSlots = asyncHandler(async (req, res) => {
   }
   const clinic = await Clinic.findOne({ _id: doctor.clinicId, isActive: true }).lean();
   if (!clinic) throw new AppError("Active clinic not found", 404);
-  const availability = await DoctorAvailability.find({
-    doctorId: doctor._id,
-    isActive: true,
-    $or: [{ type: "weekly" }, { type: { $in: ["leave", "block"] }, startAt: { $lte: end }, endAt: { $gte: start } }],
-  }).lean();
-  const duration = service?.durationMinutes || Number(req.body.durationMinutes) || doctor.consultationDurationMinutes || 30;
-  const serviceId = req.body.serviceId;
-  const created = [];
-  for (let day = new Date(start); day <= end; day.setUTCDate(day.getUTCDate() + 1)) {
-    const dow = day.getUTCDay();
-    const weekly = availability.filter((item) => item.type === "weekly" && item.dayOfWeek === dow);
-    for (const rule of weekly) {
-      if (rule.effectiveFrom && day < new Date(rule.effectiveFrom)) continue;
-      if (rule.effectiveTo && day > new Date(rule.effectiveTo)) continue;
-      const startMinute = parseTime(rule.startTime);
-      const endMinute = parseTime(rule.endTime);
-      for (let minute = startMinute; minute + duration <= endMinute; minute += duration) {
-        const timezone = clinic.timezone || "UTC";
-        const slotStart = toDateWithMinutes(day, minute, timezone);
-        const slotEnd = toDateWithMinutes(day, minute + duration, timezone);
-        if (slotStart <= new Date() || !clinicOpen(clinic, day, minute, minute + duration)) continue;
-        const blocked = availability.some((item) => ["leave", "block"].includes(item.type) && overlaps(
-          slotStart.getTime(), slotEnd.getTime(), new Date(item.startAt).getTime(), new Date(item.endAt).getTime(),
-        ));
-        if (!blocked) created.push({ doctorId: doctor._id, clinicId: doctor.clinicId, serviceId, startsAt: slotStart, endsAt: slotEnd, status: "available" });
-      }
-    }
-  }
-  let inserted = [];
-  if (created.length) {
-    const result = await TimeSlot.bulkWrite(created.map((slot) => ({
-      updateOne: {
-        filter: { doctorId: slot.doctorId, startsAt: slot.startsAt },
-        update: { $setOnInsert: slot },
-        upsert: true,
-      },
-    })), { ordered: false });
-    inserted = Array.from({ length: result.upsertedCount });
-  }
-  return response(res, 201, "Slots generated", { generated: inserted.length });
+  const generated = await generateSlotsForDoctor({
+    doctor,
+    clinic,
+    startDate: start,
+    endDate: end,
+    service,
+    durationMinutes: req.body.durationMinutes,
+  });
+  return response(res, 201, "Slots generated", { generated });
 });
 
 exports.availabilityConflicts = asyncHandler(async (req, res) => {
@@ -642,8 +563,17 @@ exports.validators = {
     body("endTime").if(body("type").equals("weekly")).matches(/^([01]\d|2[0-3]):[0-5]\d$/),
     body("startAt").if(body("type").isIn(["leave", "block"])).isISO8601(),
     body("endAt").if(body("type").isIn(["leave", "block"])).isISO8601(),
+    body("action").optional().isIn(["block_notify", "reschedule_first", "cancel_block"]),
+    body("reason").optional().trim().isLength({ max: 500 }),
   ],
-  block: [body("doctorId").isMongoId(), body("startAt").isISO8601(), body("endAt").isISO8601(), body("action").isIn(["block_notify", "reschedule_first", "cancel_block"]), body("reason").optional().trim()],
+  block: [
+    body("doctorId").isMongoId(),
+    body("startAt").isISO8601(),
+    body("endAt").isISO8601(),
+    body("type").optional().isIn(["leave", "block"]),
+    body("action").optional().isIn(["block_notify", "reschedule_first", "cancel_block"]),
+    body("reason").optional().trim().isLength({ max: 500 }),
+  ],
   generate: [
     body("doctorId").isMongoId(),
     body("startDate").matches(/^\d{4}-\d{2}-\d{2}$/),

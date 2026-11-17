@@ -92,12 +92,81 @@ exports.listPatients = asyncHandler(async (req, res) => {
   return response(res, 200, "Patients retrieved", { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
 
+const maskEmail = (email) => {
+  if (!email) return null;
+  const [name, domain] = email.split("@");
+  return `${name.slice(0, 1)}${"*".repeat(Math.max(1, name.length - 1))}@${domain}`;
+};
+const maskTail = (value) => (value ? `${"*".repeat(Math.max(0, value.length - 4))}${value.slice(-4)}` : null);
+const normaliseMobile = (value) => value.replace(/[\s()-]/g, "");
+
+/**
+ * Reception patient search (screen R4: "search first so no duplicate account is created").
+ *
+ * • Partial text (name, part of a number) searches this clinic's own patients, as before.
+ * • An exact identifier — 8-digit Patient ID, NIC, mobile or email — also searches every clinic,
+ *   so a patient who registered online (or at another branch) is found instead of re-registered.
+ *   Those matches return masked contact details and `linkedToClinic: false`; booking them links
+ *   the patient to this clinic, after which the full record is visible here.
+ */
+exports.searchPatients = asyncHandler(async (req, res) => {
+  const clinicId = ensureClinic(req);
+  const term = String(req.query.search || "").trim();
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const fields = "name email mobile nic dateOfBirth patientId isActive createdAt";
+
+  const ownIds = req.user.role === "super_admin" ? null : await findPatientIdsForClinic(clinicId);
+  const ownFilter = {
+    role: "patient",
+    ...(ownIds ? { _id: { $in: ownIds } } : {}),
+    $or: ["name", "email", "mobile", "nic", "patientId"].map((field) => ({ [field]: { $regex: escaped, $options: "i" } })),
+  };
+
+  const exact = [];
+  if (/^\d{8}$/.test(term)) exact.push({ patientId: term });
+  if (/^[0-9]{9}[VvXx]$|^[0-9]{12}$/.test(term)) exact.push({ nic: term.toUpperCase() });
+  if (/^\+?[0-9\s()-]{7,20}$/.test(term)) exact.push({ mobile: term }, { mobile: normaliseMobile(term) });
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(term)) exact.push({ email: term.toLowerCase() });
+
+  const [own, global] = await Promise.all([
+    User.find(ownFilter).select(fields).sort({ name: 1 }).limit(50).lean(),
+    exact.length ? User.find({ role: "patient", $or: exact }).select(fields).limit(5).lean() : [],
+  ]);
+
+  const ownSet = new Set((ownIds || own.map((p) => p._id)).map(String));
+  const seen = new Set();
+  const items = [];
+  for (const patient of own) {
+    seen.add(String(patient._id));
+    items.push({ ...patient, linkedToClinic: true });
+  }
+  for (const patient of global) {
+    if (seen.has(String(patient._id))) continue;
+    const linked = req.user.role === "super_admin" || ownSet.has(String(patient._id));
+    items.push(linked ? { ...patient, linkedToClinic: true } : {
+      _id: patient._id,
+      name: patient.name,
+      patientId: patient.patientId,
+      dateOfBirth: patient.dateOfBirth,
+      email: maskEmail(patient.email),
+      mobile: maskTail(patient.mobile),
+      nic: maskTail(patient.nic),
+      isActive: patient.isActive,
+      linkedToClinic: false,
+    });
+  }
+  return response(res, 200, "Patients retrieved", { items, pagination: { page: 1, limit: items.length, total: items.length, pages: 1 } });
+});
+
 exports.getPatient = asyncHandler(async (req, res) => {
   const patient = await User.findOne({ _id: req.params.id, role: "patient" })
-    .select("name email mobile nic dateOfBirth patientId role isActive isProfileComplete notificationPreferences createdAt updatedAt");
+    .select("name email mobile nic dateOfBirth patientId role isActive isProfileComplete notificationPreferences clinicIds createdAt updatedAt");
   if (!patient) throw new AppError("Patient not found", 404);
-  if (req.user.role !== "super_admin" && !(await Appointment.exists({ patientId: patient._id, clinicId: ensureClinic(req) }))) {
-    throw new AppError("Patient not found in this clinic", 404);
+  if (req.user.role !== "super_admin") {
+    const clinicId = ensureClinic(req);
+    const linked = patient.clinicIds?.some((id) => String(id) === String(clinicId))
+      || await Appointment.exists({ patientId: patient._id, clinicId });
+    if (!linked) throw new AppError("Patient not found in this clinic", 404);
   }
   return response(res, 200, "Patient retrieved", patient);
 });

@@ -190,7 +190,13 @@ const paymentSchema = new Schema(
     currency: { type: String, default: "LKR" },
     method: { type: String, enum: ["cash", "card", "gateway"], default: "cash" },
     status: { type: String, enum: ["pending", "paid", "failed", "refunded"], default: "pending" },
-    reference: String,
+    // For gateway payments: our order id sent to the gateway (PayHere `order_id`).
+    reference: { type: String, index: true },
+    gateway: { type: String, enum: ["payhere", "other"] },
+    // PayHere's own payment id and last status_code (2 success, 0 pending, -1 cancelled, -2 failed, -3 chargeback).
+    gatewayPaymentId: String,
+    gatewayStatusCode: Number,
+    gatewayMethod: String,
     paidAt: Date,
   },
   timestamps,
@@ -304,7 +310,11 @@ settingSchema.index({ key: 1, clinicId: 1 }, { unique: true });
 const loginSessionSchema = new Schema(
   {
     userId: { ...ref("User", true), index: true },
+    // Session id (the `sid` claim in access and refresh tokens).
     tokenId: { type: String, required: true, unique: true },
+    // jti of the only refresh token currently valid for this session (rotated on every refresh).
+    refreshJti: { type: String, select: false },
+    rememberMe: { type: Boolean, default: false },
     ip: String,
     userAgent: String,
     lastUsedAt: Date,

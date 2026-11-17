@@ -6,6 +6,7 @@ const speakeasy = require("speakeasy");
 const { MongoMemoryReplSet } = require("mongodb-memory-server");
 
 process.env.JWT_ACCESS_SECRET = "test-only-jwt-secret-with-at-least-32-characters";
+process.env.JWT_REFRESH_SECRET = "test-only-refresh-secret-with-at-least-32-characters";
 
 const models = require("../models");
 const auditService = require("../services/auditService");

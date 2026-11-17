@@ -20,6 +20,9 @@ router.get("/consultations/mine", [...protectedRoute, authorize("patient")], lis
 router.post("/reviews", [...protectedRoute, authorize("patient")], workflow.validators.review, validate, workflow.createReview);
 router.post("/payments", [...protectedRoute, authorize("patient", "receptionist", "clinic_admin"), scopedClinicRoles], workflow.validators.payment, validate, workflow.recordPayment);
 router.post("/payments/gateway/callback", workflow.validators.gatewayCallback, validate, workflow.gatewayCallback);
+// PayHere: start checkout for the patient's own appointment, and PayHere's signed server-to-server notify.
+router.post("/payments/payhere/checkout", [...protectedRoute, authorize("patient")], body("appointmentId").isMongoId(), validate, workflow.payhereCheckout);
+router.post("/payments/payhere/notify", workflow.payhereNotify);
 
 const ticketAccess = [...protectedRoute, authorize("patient", "doctor", "receptionist", "clinic_admin", "super_admin"), scopedClinicRoles];
 router.post("/support/tickets", ticketAccess, workflow.validators.ticket, validate, workflow.createTicket);

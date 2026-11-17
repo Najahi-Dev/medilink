@@ -49,7 +49,7 @@ router.post("/staff/clinic-admins", admin, master.validators.staff, body("clinic
 router.patch("/staff/:id", clinicAdmin, param("id").isMongoId(), master.validators.staffUpdate, validate, master.updateStaff);
 
 router.get("/patients", clinicStaff, listValidators, validate, master.listPatients);
-router.get("/patients/search", clinicStaff, query("search").trim().isLength({ min: 2 }), validate, master.listPatients);
+router.get("/patients/search", clinicStaff, query("search").trim().isLength({ min: 2, max: 100 }), validate, master.searchPatients);
 router.post("/patients/register", clinicStaff, authController.validators.patientRegister, validate, authController.patientRegister);
 router.get("/patients/:id", clinicStaff, param("id").isMongoId(), validate, master.getPatient);
 router.patch("/patients/:id", clinicStaff, param("id").isMongoId(), master.validators.patientUpdate, validate, master.updatePatient);

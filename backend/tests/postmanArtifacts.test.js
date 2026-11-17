@@ -63,7 +63,7 @@ test("Postman collection covers each mounted backend endpoint with assertions", 
     );
   }
 
-  assert.equal(actual.size, 106);
+  assert.equal(actual.size, 109);
   assert.deepEqual([...actual].filter((route) => !included.has(route)), []);
 });
 

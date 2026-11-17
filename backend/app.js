@@ -6,6 +6,18 @@ const routes = require("./routes");
 
 const app = express();
 
+// Real client IPs for rate limiting, sessions and audit logs. The Next.js frontend calls this API
+// server-side and forwards the browser's IP in X-Forwarded-For, so the proxy hop must be trusted.
+// Default "loopback" trusts only a proxy on the same machine; set TRUST_PROXY to a hop count or
+// subnet list (see README) when the API sits behind a load balancer.
+const parseTrustProxy = (value) => {
+  if (value === undefined || value === "") return "loopback";
+  if (value === "false") return false;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
+};
+app.set("trust proxy", parseTrustProxy(process.env.TRUST_PROXY));
+
 app.use(helmet());
 const allowedOrigins = (process.env.FRONTEND_URL || "").split(",").map((origin) => origin.trim()).filter(Boolean);
 app.use(cors({
@@ -40,7 +52,8 @@ app.use((req, res, next) => {
 app.use((error, req, res, next) => {
   let statusCode = Number.isInteger(error.statusCode) && error.statusCode >= 400 ? error.statusCode : 500;
   let message = statusCode === 500 ? "Internal server error" : error.message;
-  let data = null;
+  let data = statusCode === 500 ? null : (error.data ?? null);
+  const code = statusCode === 500 ? undefined : (typeof error.code === "string" ? error.code : undefined);
   if (error.type === "entity.parse.failed") {
     statusCode = 400;
     message = "Malformed JSON request body";
@@ -66,6 +79,7 @@ app.use((error, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message,
+    ...(code ? { code } : {}),
     data,
   });
 });

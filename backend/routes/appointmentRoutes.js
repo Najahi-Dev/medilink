@@ -31,7 +31,7 @@ router.get("/appointments/schedule", clinicStaff, listValidators, validate, appo
 router.get("/appointments/:id/print-slip", slipAccess, param("id").isMongoId(), validate, appointments.printSlip);
 
 router.post("/availability", scheduleManager, appointments.validators.availability, validate, appointments.saveAvailability);
-router.post("/availability/block", scheduleAdmin, appointments.validators.block, validate, appointments.blockDoctorTime);
+router.post("/availability/block", scheduleManager, appointments.validators.block, validate, appointments.blockDoctorTime);
 router.post("/availability/generate-slots", scheduleAdmin, appointments.validators.generate, validate, appointments.generateSlots);
 router.get("/availability/:doctorId/conflicts", scheduleManager, param("doctorId").isMongoId(), query("startDate").isISO8601(), query("endDate").isISO8601(), validate, appointments.availabilityConflicts);
 router.post("/availability/copy-week", scheduleAdmin, body("doctorId").isMongoId(), body("sourceWeek").isISO8601(), body("targetWeek").isISO8601(), validate, appointments.copyWeek);
