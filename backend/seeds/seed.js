@@ -40,8 +40,8 @@ const ensureUser = async ({ email, role, name, mobile, password, mustChangePassw
 
 const seed = async () => {
   await connectDB();
-  if (!process.env.SUPER_ADMIN_PASSWORD || process.env.SUPER_ADMIN_PASSWORD.length < 14) {
-    throw new Error("Set a unique SUPER_ADMIN_PASSWORD of at least 14 characters before seeding");
+  if (!process.env.SUPER_ADMIN_PASSWORD || process.env.SUPER_ADMIN_PASSWORD.length < 8) {
+    throw new Error("Set a unique SUPER_ADMIN_PASSWORD of at least 8 characters before seeding");
   }
   const superAdmin = await ensureUser({
     email: process.env.SUPER_ADMIN_EMAIL || "admin@example.com",
@@ -67,14 +67,14 @@ const seed = async () => {
         ],
       },
     },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
   );
   const specializations = {};
   for (const name of ["General Practice", "Cardiology", "Pediatrics"]) {
     specializations[name] = await Specialization.findOneAndUpdate(
       { name },
       { $setOnInsert: { name, description: `${name} services` } },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
     );
   }
   const adminEmail = process.env.SEED_CLINIC_ADMIN_EMAIL || "clinic.admin@example.com";
@@ -100,13 +100,13 @@ const seed = async () => {
   const doctor = await Doctor.findOneAndUpdate(
     { userId: doctorUser._id },
     { $setOnInsert: { userId: doctorUser._id, clinicId: clinic._id, specializations: [specializations["General Practice"]._id], consultationTypes: ["in_person"], consultationDurationMinutes: 30 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
   );
   for (const [name, durationMinutes, price] of [["General Consultation", 30, 2500], ["Follow-up Consultation", 20, 1500]]) {
     await Service.findOneAndUpdate(
       { clinicId: clinic._id, name },
       { $setOnInsert: { clinicId: clinic._id, name, durationMinutes, price } },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
     );
   }
   const defaultSettings = [

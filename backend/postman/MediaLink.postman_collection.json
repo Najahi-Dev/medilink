@@ -36,10 +36,13 @@
         { "name": "POST Patient register", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/register" } },
         { "name": "POST Patient login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/login" } },
         { "name": "POST Verify patient OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/verify-otp" } },
+        { "name": "POST Resend Patient ID", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/resend-id" } },
         { "name": "POST Request Patient ID recovery", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/recover-id" } },
         { "name": "POST Verify Patient ID recovery", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/recover-id/verify" } },
         { "name": "POST Staff login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/login" } },
         { "name": "POST Refresh session", "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" } },
+        { "name": "POST Sign out one session", "request": { "method": "POST", "url": "{{baseUrl}}/auth/sessions/{{sessionId}}/revoke" } },
+        { "name": "PATCH Update own profile", "request": { "method": "PATCH", "url": "{{baseUrl}}/auth/profile" } },
         { "name": "POST Forgot staff password", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/forgot-password" } },
         { "name": "POST Reset staff password", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/reset-password" } },
         { "name": "POST Change staff password", "request": { "method": "POST", "url": "{{baseUrl}}/auth/staff/change-password" } },
@@ -52,6 +55,7 @@
         { "name": "POST Logout all", "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout-all" } },
         { "name": "POST Request contact OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/contact/otp" } },
         { "name": "POST Verify contact OTP", "request": { "method": "POST", "url": "{{baseUrl}}/auth/patients/contact/verify" } },
+        { "name": "GET Patient profile", "request": { "method": "GET", "url": "{{baseUrl}}/auth/patients/profile" } },
         { "name": "PATCH Complete patient profile", "request": { "method": "PATCH", "url": "{{baseUrl}}/auth/patients/profile" } },
         { "name": "GET Current user", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } }
       ]
@@ -60,6 +64,8 @@
       "name": "Clinics, users, and master data",
       "item": [
         { "name": "GET Clinics", "request": { "method": "GET", "url": "{{baseUrl}}/clinics?page=1&limit=20" } },
+        { "name": "GET Clinic summary", "request": { "method": "GET", "url": "{{baseUrl}}/clinics/summary?page=1&limit=20" } },
+        { "name": "GET Clinic deactivation impact", "request": { "method": "GET", "url": "{{baseUrl}}/clinics/{{clinicId}}/impact" } },
         { "name": "POST Create clinic", "request": { "method": "POST", "url": "{{baseUrl}}/clinics" } },
         { "name": "PATCH Update clinic", "request": { "method": "PATCH", "url": "{{baseUrl}}/clinics/{{clinicId}}" } },
         { "name": "DELETE Deactivate clinic", "request": { "method": "DELETE", "url": "{{baseUrl}}/clinics/{{clinicId}}" } },

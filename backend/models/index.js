@@ -21,10 +21,28 @@ const userSchema = new Schema(
     clinicIds: [{ type: Schema.Types.ObjectId, ref: "Clinic" }],
     name: { type: String, required: true, trim: true },
     email: { type: String, trim: true, lowercase: true, sparse: true, unique: true },
-    mobile: { type: String, trim: true, sparse: true },
-    nic: { type: String, trim: true, uppercase: true, sparse: true },
+    mobile: { type: String, trim: true }, // unique sparse index declared below
+    nic: { type: String, trim: true, uppercase: true }, // unique sparse index declared below
     dateOfBirth: Date,
     patientId: { type: String, unique: true, sparse: true, index: true },
+    // Patient profile (screen P3 "Complete profile"). All optional except where the handler says so.
+    gender: { type: String, enum: ["female", "male", "other", "prefer_not_to_say"] },
+    address: { type: String, trim: true, maxlength: 300 },
+    city: { type: String, trim: true, maxlength: 100 },
+    alternativeMobile: { type: String, trim: true },
+    emergencyContact: {
+      name: { type: String, trim: true, maxlength: 120 },
+      phone: { type: String, trim: true },
+    },
+    preferences: {
+      clinicId: { type: Schema.Types.ObjectId, ref: "Clinic" },
+      language: { type: String, enum: ["english", "sinhala", "tamil"] },
+      consultationType: { type: String, enum: ["in_person", "online"] },
+      timeOfDay: { type: String, enum: ["morning", "afternoon", "evening", "any"] },
+    },
+    medicalNotes: { type: String, trim: true, maxlength: 2000 },
+    // Last time the Patient ID itself was re-sent (registration "Resend ID" cooldown).
+    patientIdLastSentAt: Date,
     passwordHash: { type: String, select: false },
     mustChangePassword: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true, index: true },
@@ -79,8 +97,14 @@ const clinicSchema = new Schema(
     name: { type: String, required: true, trim: true },
     code: { type: String, required: true, unique: true, uppercase: true, trim: true },
     address: String,
+    city: { type: String, trim: true, index: true },
     phone: String,
     email: String,
+    // Map pin (screen S3 "Map location").
+    location: {
+      lat: { type: Number, min: -90, max: 90 },
+      lng: { type: Number, min: -180, max: 180 },
+    },
     timezone: { type: String, default: "Asia/Colombo" },
     openingHours: { type: [Schema.Types.Mixed], default: [] },
     holidays: { type: [Date], default: [] },
@@ -164,7 +188,7 @@ const appointmentSchema = new Schema(
     serviceId: ref("Service"),
     bookingReference: { type: String, unique: true, sparse: true, default: () => randomUUID() },
     timeSlotId: { ...ref("TimeSlot"), unique: true, sparse: true, index: true },
-    activeSlotKey: { type: Schema.Types.ObjectId, sparse: true },
+    activeSlotKey: { type: Schema.Types.ObjectId }, // unique sparse index declared below
     startsAt: { type: Date, required: true, index: true },
     endsAt: Date,
     consultationType: { type: String, enum: ["in_person", "online"], default: "in_person" },

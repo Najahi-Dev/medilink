@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { getDb, type MockDb } from "@/lib/mock/db";
 import type { Appointment, AppointmentStatus, SessionUser } from "@/lib/types";
 
@@ -76,6 +77,7 @@ export async function listAppointments(
   opts: { range?: AppointmentRange; status?: AppointmentStatus[]; clinicId?: string } = {},
 ): Promise<AppointmentView[]> {
   const db = await getDb();
+  await io(); // "today" / "upcoming" depend on the current time: request time only, never prerender
   const now = Date.now();
   const range = opts.range ?? "all";
   const list = db.appointments

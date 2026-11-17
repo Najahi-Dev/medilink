@@ -27,7 +27,7 @@ const holdSlot = async ({ slotId, userId, clinicId, minutes = 5 }) => {
   const slot = await TimeSlot.findOneAndUpdate(
     filter,
     { $set: { status: "held", heldBy: userId, holdExpiresAt: new Date(Date.now() + minutes * 60_000) } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!slot) throw new AppError("Slot is unavailable", 409);
   return slot;
@@ -58,7 +58,7 @@ const bookAppointment = async ({
       const slot = await TimeSlot.findOneAndUpdate(
         filter,
         { $set: { status: "booked" }, $unset: { heldBy: 1, holdExpiresAt: 1 } },
-        { new: true, session },
+        { returnDocument: "after", session },
       );
       if (!slot) throw new AppError("slot already taken", 409, "SLOT_TAKEN");
       if (slot.startsAt <= new Date()) throw new AppError("Cannot book a past slot", 422);
@@ -195,7 +195,7 @@ const rescheduleAppointment = async ({ appointmentId, newSlotId, actor, clinicId
       const replacement = await TimeSlot.findOneAndUpdate(
         replacementFilter,
         { $set: { status: "booked" } },
-        { new: true, session },
+        { returnDocument: "after", session },
       );
       if (!replacement) throw new AppError("slot already taken", 409, "SLOT_TAKEN");
       const replacementDoctor = await Doctor.findOne({ _id: replacement.doctorId, isActive: true }).session(session);

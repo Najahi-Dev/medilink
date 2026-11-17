@@ -15,7 +15,7 @@ export default function Home() {
     <>
       <SiteHeader>
         <div className="flex items-center gap-2">
-          <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
+          <Link href="/patient-login" className={buttonVariants({ variant: "ghost" })}>
             Sign in
           </Link>
           <Link href="/book" className={cn(buttonVariants(), "hidden sm:inline-flex")}>

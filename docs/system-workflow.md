@@ -300,14 +300,14 @@ Extend `lib/types.ts` first; the Mongoose models in `backend/` follow the same s
 | Phase | Scope | Status |
 | --- | --- | --- |
 | **0. Foundation** | Types, mock data + services, auth tokens, rate limiting, AppShell, role dashboards, dialogs / toasts / alerts, preview pages | ✅ Done |
-| **1. Foundation 2** | Form stack, sign-in + form components, DataTable, TopBar + bell + patient bottom tabs, password-change gate, extended types | Next |
-| **2. Sign-in** | Staff login (lockout, Remember me), forgot / reset, temp password, Super Admin MFA + setup; patient register → ID → login → code → recover → complete profile | |
+| **1. Foundation 2** | Form stack, sign-in + form components, DataTable, TopBar + bell + patient bottom tabs, password-change gate, extended types | Partly done (sign-in components, password-change gate) |
+| **2. Sign-in** | Staff login (lockout, Remember me), forgot / reset, temp password, Super Admin MFA + setup; patient register → ID → login → code → recover → complete profile | ✅ Done — connected to the backend (`/login`, `/patient-login`, `/register`, `/recover-id`, `/forgot-password`, `/change-password`, `/patient/welcome`) |
 | **3. Patient** | P4–P12, P15, P16 (rebuild booking with slot-taken handling) | |
 | **4. Doctor** | D3–D7 incl. calendar and conflict popup | |
 | **5. Reception** | R3–R10: schedule board, search-first registration, walk-in booking, check-in, ID recovery | |
 | **6. Messaging** | Support requests, all chat screens, notifications for every role | |
 | **7. Clinic Admin** | C3–C14: management, schedules, settings, charts, reports | |
-| **8. Super Admin** | S2–S9: clinics, users & roles, audit logs, settings, security | |
+| **8. Super Admin** | S2–S9: clinics, users & roles, audit logs, settings, security — built first, see §10 | In progress |
 | **9. Integrations** | PayHere, exports, live updates, full device QA | |
 
 ---
@@ -344,9 +344,42 @@ Extend `lib/types.ts` first; the Mongoose models in `backend/` follow the same s
 
 1. **Booking steps:** allow the optional 4th Payment step? (`ui-ux-rules.md` §4.4 currently says exactly 3.)
 2. **Doctor search:** public browsing with sign-in to book, or patients only after sign-in?
-3. **Patient code channel:** choose SMS or email every time (P2b), or default to the preferred channel with
-   a "send to email instead" link?
-4. **Libraries:** approve react-hook-form, TanStack Table and Recharts?
-5. **Remember me lifetime:** 30 days?
-6. **Backend fixes** (from the backend review): restrict CORS, error / 404 handler, env validation, one
-   password-hash format (bcryptjs vs scrypt), `trust proxy`, root ESLint ignoring `backend/`.
+3. **Libraries:** approve react-hook-form, TanStack Table and Recharts?
+4. **Backend:** root ESLint still lints `backend/` (CommonJS) — add `backend/**` to the root ignores.
+
+### Decided (sign-in, 2026-11)
+
+- Patients choose SMS or email for each sign-in code (P2b).
+- Remember me: 30-day refresh token (7 days without it).
+- Date of birth is required at registration (Patient ID recovery uses NIC + date of birth).
+- Recovery shows the Patient ID on screen after the code is verified, and also sends it.
+- Password policy: 8+ characters with upper and lower case, a number and a symbol (frontend and backend).
+- Mobile numbers are stored as `+94XXXXXXXXX`; NIC accepts the old (9 digits + V/X) and new (12 digits) formats.
+- Backend review items (CORS allow-list, error handler, env checks, `trust proxy`, bcryptjs only) are done.
+
+---
+
+## 10. Super Admin section (S1–S9)
+
+Built before the other roles. S1 (sign-in with authenticator code, first-time setup, backup codes) is
+done. Each phase below ships backend changes, screens and tests together.
+
+| Phase | Screens | Backend ready | Backend to add | Status |
+| --- | --- | --- | --- | --- |
+| **SA-0 Admin foundations** | Top bar (bell with unread count, user menu), data table (sort, filter, paginate, row actions, cards on phones, filters in the URL), side panel, type-to-confirm dialog, CSV export button, server-side data access with the user's token | — | — | ✅ Done (charts move to SA-6) |
+| **SA-1 Profile & security (S9)** | Personal details, change password, two-step sign-in status, regenerate backup codes, active sessions, sign out one device / all devices | Change password, backup codes, session list, log out all | Update own name and phone; sign out a single session; last sign-in and MFA status in `/auth/me` | ✅ Done |
+| **SA-2 Clinics (S3)** | List (name, code, city, admin, doctors, status), add/edit form with opening hours, deactivate with impact summary + type the name, reactivate | Create, update, deactivate (resolves future appointments), reactivate | `city`, map location; admin + doctor count in the list (`GET /clinics/summary`); impact preview (`GET /clinics/:id/impact`); clear duplicate-code error. Logo deferred until storage is chosen. Deactivation cancels future appointments (moving them to another clinic is backend-only for now) | ✅ Done |
+| **SA-3 Clinic admins (S4)** | List with clinic and last sign-in, create (temporary password emailed), reset password, deactivate, reassign clinic | Create, reset password, deactivate | Reassign clinic; clinic name + last sign-in in the user list | Next |
+| **SA-4 Users & roles (S5)** | All users with role / clinic / status filters and search; detail panel: change role, activate / deactivate, reset password, force sign-out; permissions grid | List, detail, change role, reset password, force sign-out, activate / deactivate | Clinic filter; last sign-in and clinic in the list | |
+| **SA-5 Audit logs (S7)** | Read-only table, filters, before / after panel, suspicious events highlighted, CSV export | List with most filters, CSV export | User name and success / failure result; role filter; out-of-hours in clinic time (today UTC) | |
+| **SA-6 Dashboard (S2)** | Summary numbers (clinics, active users by role, appointments this month, cancellation rate, new patients, security alerts); charts by clinic, trend, user growth, service demand; clinic performance; recent audit events | Basic counts (`/reports/system`) | Month / trend data, cancellation rate, new patients, security alerts, service demand, user growth | |
+| **SA-7 Cross-clinic reports (S6)** | Filters (several clinics, dates, report type, group by clinic / service / month), comparison charts, table, export | Single-clinic report, system summary | Cross-clinic report with grouping | |
+| **SA-8 System settings (S8)** | Tabs: General, Security, Notifications, Payments, Appointments, Integrations, Maintenance; secrets masked; Save / Reset per tab | Store one setting at a time | Defined settings with validation, save a whole tab, backend actually reads them (today many come from `.env`), maintenance mode that blocks access | |
+
+**Decisions still needed for the Super Admin section**
+
+1. Libraries: react-hook-form, TanStack Table, Recharts (charts are needed from SA-6).
+2. Permissions grid (S5): read-only description of each role (recommended) or editable permissions (large backend change).
+3. Logo uploads (S3, S8): local disk, Cloudinary or S3 — or leave out for now.
+4. Report exports (S6): CSV first and PDF / Excel later, or all three at once.
+5. Clinics are deactivated, never permanently deleted (as the spec recommends) — confirm.

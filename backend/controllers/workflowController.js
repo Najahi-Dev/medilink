@@ -81,7 +81,7 @@ exports.saveConsultation = asyncHandler(async (req, res) => {
         submittedAt: req.body.status === "submitted" ? new Date() : undefined,
       },
     },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true },
   );
   await writeAudit(req, { action: `consultation.${record.status}`, entity: "ConsultationRecord", entityId: record._id, before, after: record, clinicId: appointment.clinicId });
   return response(res, before ? 200 : 201, "Consultation record saved", record);
@@ -152,7 +152,7 @@ exports.gatewayCallback = asyncHandler(async (req, res) => {
   const payment = await Payment.findOneAndUpdate(
     { reference: req.body.reference, method: "gateway", status: "pending" },
     { $set: { status: req.body.status === "success" ? "paid" : "failed", paidAt: req.body.status === "success" ? new Date() : undefined } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!payment) throw new AppError("Pending gateway payment not found", 404);
   return response(res, 200, "Gateway callback processed", { paymentId: payment._id, status: payment.status });
@@ -380,7 +380,7 @@ exports.closeConversation = asyncHandler(async (req, res) => {
   const conversation = await Conversation.findOneAndUpdate(
     { _id: req.params.id, participants: req.user._id, ...clinicFilter(req) },
     { $set: { status: "closed" } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!conversation) throw new AppError("Conversation not found", 404);
   return response(res, 200, "Conversation closed", conversation);
@@ -457,7 +457,7 @@ exports.markNotificationRead = asyncHandler(async (req, res) => {
   const notification = await Notification.findOneAndUpdate(
     { _id: req.params.id, userId: req.user._id },
     { $set: { readAt: new Date() } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!notification) throw new AppError("Notification not found", 404);
   return response(res, 200, "Notification marked read", notification);
@@ -485,7 +485,7 @@ exports.updateSetting = asyncHandler(async (req, res) => {
   const before = await Setting.findOne(filter);
   const setting = await Setting.findOneAndUpdate(filter, {
     $set: { value: req.body.value, isSecret: Boolean(req.body.isSecret), updatedBy: req.user._id },
-  }, { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true });
+  }, { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true });
   await writeAudit(req, { action: "settings.changed", entity: "Setting", entityId: setting._id, before, after: { key: setting.key, value: setting.isSecret ? "[REDACTED]" : setting.value }, clinicId, flagged: true });
   return response(res, 200, "Setting saved", { ...setting.toObject(), value: setting.isSecret ? "********" : setting.value });
 });

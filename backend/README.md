@@ -23,7 +23,7 @@ npm install express mongoose bcryptjs jsonwebtoken dotenv cors helmet express-ra
 
 The API listens on `http://localhost:5000` by default. Health check: `GET /api/health`. API prefix: `/api/v1`. Run `npm test` for HTTP-envelope, model-schema, regression, and Postman artifact/route checks.
 
-Seed data is idempotent. Configure `SUPER_ADMIN_PASSWORD` (at least 14 characters) before seeding. Super-admin MFA is mandatory: sign in, use the returned `setupToken` to request the QR code, then verify the code and store the one-time backup codes. Staff temporary passwords are auto-generated and emailed; with no SMTP configured, development email/SMS stubs write simulated messages to the backend console.
+Seed data is idempotent. Configure `SUPER_ADMIN_PASSWORD` (at least 8 characters) before seeding. Super-admin MFA is mandatory: sign in, use the returned `setupToken` to request the QR code, then verify the code and store the one-time backup codes. Staff temporary passwords are auto-generated and emailed; with no SMTP configured, development email/SMS stubs write simulated messages to the backend console.
 
 For local replica-set development, configure MongoDB with a single-node replica set and use a URI such as `mongodb://127.0.0.1:27017/medilink_dev?replicaSet=rs0`.
 

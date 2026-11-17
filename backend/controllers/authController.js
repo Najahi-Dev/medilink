@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const speakeasy = require("speakeasy");
 const QRCode = require("qrcode");
 const { body } = require("express-validator");
-const { User, LoginSession } = require("../models");
+const { User, LoginSession, Clinic } = require("../models");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
@@ -72,7 +72,12 @@ const maskEmail = (email) => {
   const [name, domain] = email.split("@");
   return `${name.slice(0, 1)}${"*".repeat(Math.max(1, name.length - 1))}@${domain}`;
 };
-const maskMobile = (mobile) => (mobile ? `${mobile.slice(0, 2)}***${mobile.slice(-2)}` : null);
+// "+94771234512" → "07*****12" (local format, as people recognise their own number).
+const maskMobile = (mobile) => {
+  if (!mobile) return null;
+  const local = mobile.replace(/[\s()-]/g, "").replace(/^\+94/, "0");
+  return `${local.slice(0, 2)}${"*".repeat(Math.max(3, local.length - 4))}${local.slice(-2)}`;
+};
 const verifyLoginAllowed = (user) => {
   if (!user.isActive) throw new AppError("Account is inactive", 403);
   if (user.lockUntil && user.lockUntil > new Date()) throw new AppError("Account temporarily locked", 423);
@@ -146,7 +151,7 @@ const checkOtp = async (user, code, purpose, req) => {
 };
 
 exports.patientRegister = asyncHandler(async (req, res) => {
-  const { name, email, nic, mobile, dateOfBirth } = req.body;
+  const { name, email, nic, mobile, dateOfBirth, gender } = req.body;
   const duplicate = await User.findOne({
     $or: [{ email: email.toLowerCase() }, { nic: nic.toUpperCase() }, { mobile }],
   }).select("patientId name email mobile nic role");
@@ -179,9 +184,12 @@ exports.patientRegister = asyncHandler(async (req, res) => {
       nic,
       mobile,
       dateOfBirth,
+      gender: gender || undefined,
       role: "patient",
       isProfileComplete: false,
       clinicIds: req.clinicId ? [req.clinicId] : [],
+      // Starts the "Resend ID" cooldown: the ID is being sent right now.
+      patientIdLastSentAt: new Date(),
     });
   } catch (error) {
     if (error.code !== 11000) throw error;
@@ -218,12 +226,14 @@ exports.patientVerifyOtp = asyncHandler(async (req, res) => {
   if (!user) throw new AppError("Invalid or expired verification code", 401);
   verifyLoginAllowed(user);
   await checkOtp(user, req.body.otp, "patient_login", req);
+  const firstLogin = !user.lastLoginAt;
   user.failedLoginAttempts = 0;
   user.lockUntil = undefined;
   user.lastLoginAt = new Date();
   await user.save();
   const tokens = await issueSession(user, req, { rememberMe: req.body.rememberMe === true });
-  return response(res, 200, "Login successful", { ...tokens, user: safeUser(user) });
+  // firstLogin lets the app show "Complete profile" (P3) once, right after the first sign-in.
+  return response(res, 200, "Login successful", { ...tokens, user: safeUser(user), firstLogin });
 });
 
 exports.resendPatientId = asyncHandler(async (req, res) => {
@@ -250,23 +260,106 @@ exports.recoverPatientId = asyncHandler(async (req, res) => {
   if (!user) throw new AppError("Invalid or expired verification code", 400);
   await checkOtp(user, req.body.otp, "patient_id_recovery", req);
   const sentTo = req.body.channel === "sms" ? user.mobile : user.email;
-  if (req.body.channel === "sms") await sendSms(user.mobile, `Your MediLink Patient ID is ${user.patientId}`);
-  else await sendEmail(user.email, "Your MediLink Patient ID", `Your Patient ID is ${user.patientId}`);
+  if (req.body.channel === "sms") runInBackground("patient-id-recovery-sms", () => sendSms(user.mobile, `Your MediLink Patient ID is ${user.patientId}`));
+  else runInBackground("patient-id-recovery-email", () => sendEmail(user.email, "Your MediLink Patient ID", `Your Patient ID is ${user.patientId}`));
   await writeAudit(req, { action: "patient.patient_id.recovered", entity: "User", entityId: user._id });
-  return response(res, 200, "Patient ID sent to your verified contact", { sentTo: sentTo ? `***${sentTo.slice(-4)}` : null });
+  // The code proved the person controls a registered contact, so the ID can be shown on screen (P2c).
+  return response(res, 200, "Patient ID sent to your verified contact", {
+    sentTo: sentTo ? `***${sentTo.slice(-4)}` : null,
+    patientId: user.patientId,
+  });
 });
 
+const PROFILE_FIELDS = "name email mobile nic dateOfBirth patientId gender address city alternativeMobile emergencyContact preferences medicalNotes notificationPreferences isProfileComplete";
+
+const profileOf = (user) => ({
+  name: user.name,
+  email: user.email,
+  mobile: user.mobile,
+  nic: user.nic,
+  dateOfBirth: user.dateOfBirth,
+  patientId: user.patientId,
+  gender: user.gender,
+  address: user.address,
+  city: user.city,
+  alternativeMobile: user.alternativeMobile,
+  emergencyContact: user.emergencyContact,
+  preferences: user.preferences,
+  medicalNotes: user.medicalNotes,
+  notificationPreferences: user.notificationPreferences,
+  isProfileComplete: user.isProfileComplete,
+});
+
+exports.getPatientProfile = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select(PROFILE_FIELDS);
+  return response(res, 200, "Profile retrieved", profileOf(user));
+});
+
+/** Complete / update the patient profile (screen P3). Email and mobile change only via the contact OTP routes. */
 exports.completePatientProfile = asyncHandler(async (req, res) => {
   const user = req.user;
-  const before = { name: user.name, email: user.email, mobile: user.mobile };
-  if (req.body.name) user.name = req.body.name;
   if (req.body.email !== undefined || req.body.mobile !== undefined) {
     throw new AppError("Use the contact OTP verification endpoints to change email or mobile", 422);
   }
-  user.isProfileComplete = true;
+  const before = profileOf(user);
+  for (const key of ["name", "dateOfBirth", "gender", "address", "city", "alternativeMobile", "medicalNotes"]) {
+    if (req.body[key] !== undefined) user[key] = req.body[key] === "" ? undefined : req.body[key];
+  }
+  if (req.body.emergencyContact) {
+    user.emergencyContact = {
+      name: req.body.emergencyContact.name || undefined,
+      phone: req.body.emergencyContact.phone || undefined,
+    };
+  }
+  if (req.body.preferences) {
+    const { clinicId, language, consultationType, timeOfDay } = req.body.preferences;
+    if (clinicId && !(await Clinic.exists({ _id: clinicId, isActive: true }))) {
+      throw new AppError("Choose an active clinic", 422);
+    }
+    user.preferences = {
+      clinicId: clinicId || undefined,
+      language: language || undefined,
+      consultationType: consultationType || undefined,
+      timeOfDay: timeOfDay || undefined,
+    };
+  }
+  if (req.body.notificationChannel) {
+    // Preferred channel for reminders; in-app notifications always stay on.
+    user.notificationPreferences = {
+      inApp: true,
+      email: req.body.notificationChannel !== "sms",
+      sms: req.body.notificationChannel !== "email",
+    };
+  }
+  // "Complete" once the required P3 details are present.
+  user.isProfileComplete = Boolean(user.name && user.dateOfBirth && user.mobile);
   await user.save();
-  await writeAudit(req, { action: "patient.profile.completed", entity: "User", entityId: user._id, before, after: user });
-  return response(res, 200, "Profile updated", safeUser(user));
+  await writeAudit(req, { action: "patient.profile.updated", entity: "User", entityId: user._id, before, after: profileOf(user) });
+  return response(res, 200, "Profile updated", profileOf(user));
+});
+
+/**
+ * "Resend ID" on the registration success screen (P2): send the Patient ID again to the
+ * registered email and mobile. The answer never says whether the ID exists, and each ID can be
+ * re-sent at most once per PATIENT_ID_RESEND_COOLDOWN_SECONDS.
+ */
+exports.resendIssuedPatientId = asyncHandler(async (req, res) => {
+  const cooldown = Number(process.env.PATIENT_ID_RESEND_COOLDOWN_SECONDS) || 300;
+  const user = await User.findOne({ role: "patient", patientId: req.body.patientId, isActive: true });
+  if (user) {
+    const since = user.patientIdLastSentAt ? (Date.now() - user.patientIdLastSentAt.getTime()) / 1000 : Infinity;
+    if (since < cooldown) {
+      const retryAfterSec = Math.ceil(cooldown - since);
+      throw new AppError("Please wait before asking for your Patient ID again", 429, "RESEND_COOLDOWN", { retryAfterSec });
+    }
+    user.patientIdLastSentAt = new Date();
+    await user.save();
+    const text = `Your MediLink Patient ID is ${user.patientId}`;
+    if (user.email) runInBackground("patient-id-resend-email", () => sendEmail(user.email, "Your MediLink Patient ID", text));
+    if (user.mobile) runInBackground("patient-id-resend-sms", () => sendSms(user.mobile, text));
+    await writeAudit(req, { action: "patient.patient_id.resent", entity: "User", entityId: user._id });
+  }
+  return response(res, 200, "If the Patient ID exists, it has been sent to the registered contacts.", { retryAfterSec: cooldown });
 });
 
 exports.staffLogin = asyncHandler(async (req, res) => {
@@ -407,10 +500,63 @@ exports.regenerateBackupCodes = asyncHandler(async (req, res) => {
 
 exports.listSessions = asyncHandler(async (req, res) => {
   const sessions = await LoginSession.find({ userId: req.user._id, revokedAt: null, expiresAt: { $gt: new Date() } })
-    .select("ip userAgent createdAt lastUsedAt expiresAt tokenId")
+    .select("ip userAgent createdAt lastUsedAt expiresAt tokenId rememberMe")
     .sort({ lastUsedAt: -1 })
     .lean();
-  return response(res, 200, "Active sessions", sessions.map(({ tokenId, ...session }) => ({ ...session, current: tokenId === req.auth.sid })));
+  return response(res, 200, "Active sessions", sessions.map(({ tokenId, _id, ...session }) => ({
+    id: _id,
+    ...session,
+    current: tokenId === req.auth.sid,
+  })));
+});
+
+/** Sign out one of your own sessions (screen S9 "active sessions"). */
+exports.revokeSession = asyncHandler(async (req, res) => {
+  const result = await LoginSession.updateOne(
+    { _id: req.params.id, userId: req.user._id, revokedAt: null },
+    { $set: { revokedAt: new Date() } },
+  );
+  if (!result.modifiedCount) throw new AppError("Session not found", 404, "SESSION_NOT_FOUND");
+  await writeAudit(req, { action: "auth.session.revoked", entity: "LoginSession", entityId: req.params.id, flagged: true });
+  return response(res, 200, "Session signed out", { current: false });
+});
+
+/** Staff and super admins update their own name and phone (A5 / S9 personal details). Email stays read-only. */
+exports.updateOwnProfile = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id);
+  const before = { name: user.name, mobile: user.mobile };
+  if (req.body.name !== undefined) user.name = req.body.name;
+  if (req.body.mobile !== undefined) user.mobile = req.body.mobile || undefined;
+  if (user.mobile && await User.exists({ mobile: user.mobile, _id: { $ne: user._id } })) {
+    throw new AppError("That phone number is already used by another account", 409, "MOBILE_IN_USE");
+  }
+  try {
+    await user.save();
+  } catch (error) {
+    if (error.code === 11000) throw new AppError("That phone number is already used by another account", 409, "MOBILE_IN_USE");
+    throw error;
+  }
+  await writeAudit(req, { action: "user.profile.updated", entity: "User", entityId: user._id, before, after: { name: user.name, mobile: user.mobile } });
+  return response(res, 200, "Profile updated", { name: user.name, email: user.email, mobile: user.mobile });
+});
+
+/** Account and security summary for the signed-in user (profile / security screens). */
+exports.me = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select("+backupCodeHashes");
+  return response(res, 200, "Current user", {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    mobile: user.mobile,
+    role: user.role,
+    patientId: user.role === "patient" ? user.patientId : undefined,
+    mustChangePassword: user.mustChangePassword,
+    isProfileComplete: user.isProfileComplete,
+    notificationPreferences: user.notificationPreferences,
+    lastLoginAt: user.lastLoginAt,
+    mfaEnabled: user.mfaEnabled,
+    backupCodesRemaining: user.role === "super_admin" ? (user.backupCodeHashes || []).length : undefined,
+  });
 });
 
 exports.logout = asyncHandler(async (req, res) => {
@@ -467,8 +613,10 @@ exports.validators = {
     body("email").isEmail().normalizeEmail(),
     body("nic").trim().isLength({ min: 5, max: 32 }),
     body("mobile").trim().matches(/^\+?[0-9\s()-]{7,20}$/),
-    body("dateOfBirth").isISO8601().toDate(),
+    body("dateOfBirth").isISO8601().toDate().custom((value) => value <= new Date()).withMessage("Date of birth can't be in the future"),
+    body("gender").optional({ values: "falsy" }).isIn(["female", "male", "other", "prefer_not_to_say"]),
   ],
+  resendPatientId: [body("patientId").matches(/^\d{8}$/)],
   patientLogin: [body("patientId").matches(/^\d{8}$/), body("channel").optional().isIn(["email", "sms"])],
   otpVerify: [body("patientId").matches(/^\d{8}$/), body("otp").matches(/^\d{6}$/), body("rememberMe").optional().isBoolean().toBoolean()],
   recovery: [body("nic").trim().notEmpty(), body("dateOfBirth").isISO8601().toDate(), body("channel").isIn(["email", "sms"])],
@@ -484,18 +632,41 @@ exports.validators = {
     body("value").if(body("field").equals("mobile")).matches(/^\+?[0-9\s()-]{7,20}$/),
     body("otp").matches(/^\d{6}$/),
   ],
-  profile: [body("name").optional().trim().isLength({ min: 2, max: 120 }), body("email").not().exists(), body("mobile").not().exists()],
+  profile: [
+    body("name").optional().trim().isLength({ min: 2, max: 120 }),
+    body("email").not().exists(),
+    body("mobile").not().exists(),
+    body("dateOfBirth").optional().isISO8601().toDate().custom((value) => value <= new Date()).withMessage("Date of birth can't be in the future"),
+    body("gender").optional({ values: "falsy" }).isIn(["female", "male", "other", "prefer_not_to_say"]),
+    body("address").optional().isString().trim().isLength({ max: 300 }),
+    body("city").optional().isString().trim().isLength({ max: 100 }),
+    body("alternativeMobile").optional({ values: "falsy" }).trim().matches(/^\+?[0-9\s()-]{7,20}$/),
+    body("emergencyContact.name").optional({ values: "falsy" }).isString().trim().isLength({ max: 120 }),
+    body("emergencyContact.phone").optional({ values: "falsy" }).trim().matches(/^\+?[0-9\s()-]{7,20}$/),
+    body("preferences.clinicId").optional({ values: "falsy" }).isMongoId(),
+    body("preferences.language").optional({ values: "falsy" }).isIn(["english", "sinhala", "tamil"]),
+    body("preferences.consultationType").optional({ values: "falsy" }).isIn(["in_person", "online"]),
+    body("preferences.timeOfDay").optional({ values: "falsy" }).isIn(["morning", "afternoon", "evening", "any"]),
+    body("notificationChannel").optional({ values: "falsy" }).isIn(["email", "sms", "both"]),
+    body("medicalNotes").optional().isString().trim().isLength({ max: 2000 }),
+  ],
   staffLogin: [body("email").isEmail().normalizeEmail(), body("password").isString().notEmpty(), body("rememberMe").optional().isBoolean().toBoolean()],
   refresh: [body("refreshToken").isString().notEmpty()],
+  ownProfile: [
+    body("name").optional().trim().isLength({ min: 2, max: 120 }),
+    body("mobile").optional({ values: "falsy" }).trim().matches(/^\+?[0-9\s()-]{7,20}$/),
+    body("email").not().exists().withMessage("Email can't be changed here"),
+    body("role").not().exists(),
+  ],
   password: [
     body("currentPassword").optional().isString().notEmpty(),
-    body("newPassword").isStrongPassword({ minLength: 10 }),
+    body("newPassword").isStrongPassword({ minLength: 8 }),
     body("newPasswordConfirmation").custom((value, { req }) => value === req.body.newPassword),
   ],
   resetPassword: [
     body("email").isEmail().normalizeEmail(),
     body("otp").matches(/^\d{6}$/),
-    body("newPassword").isStrongPassword({ minLength: 10 }),
+    body("newPassword").isStrongPassword({ minLength: 8 }),
     body("newPasswordConfirmation").custom((value, { req }) => value === req.body.newPassword),
   ],
   mfaSetup: [body("setupToken").isString().notEmpty(), body("code").matches(/^\d{6}$/)],

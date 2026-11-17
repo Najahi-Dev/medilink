@@ -1,0 +1,27 @@
+$kind: http-request
+description: |-
+  Purpose: Staff / super admin update their own name and phone (email is read-only)
+  Access: Doctor, Receptionist, Clinic admin, Super admin
+url: "{{baseUrl}}/auth/profile"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Postman Staff",
+      "mobile": "+94770000000"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload.success).to.eql(true);pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 4600

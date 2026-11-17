@@ -1,13 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { HeartPulse } from "lucide-react";
+import { Bell, HeartPulse } from "lucide-react";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/session";
+import { apiGet } from "@/lib/backend/api";
 import { getClinicName } from "@/lib/services/dashboard";
 import type { Role } from "@/lib/types";
 import { MobileNav } from "./mobile-nav";
 import { NavLinks } from "./nav-links";
 import { SignOutButton } from "./sign-out-button";
+import { UserMenu } from "./user-menu";
 
 // Signed-in layout for every role: sidebar on lg+, header + drawer below.
 // The frame is static (prerendered); the user badge and page content stream in after the
@@ -22,7 +24,7 @@ export function AppShell({ role, children }: { role: Role; children: React.React
           <NavLinks role={role} />
         </nav>
         <div className="border-t p-3">
-          <SignOutButton />
+          <SignOutButton signInPath={role === "patient" ? "/patient-login" : "/login"} />
         </div>
       </aside>
 
@@ -37,9 +39,9 @@ export function AppShell({ role, children }: { role: Role; children: React.React
               <HeartPulse className="size-6 text-primary" aria-hidden />
               MediLink
             </Link>
-            <div className="ml-auto min-w-0">
-              <Suspense fallback={<div className="h-10 w-40 animate-pulse rounded-lg bg-muted" />}>
-                <UserBadge role={role} />
+            <div className="ml-auto flex min-w-0 items-center gap-1">
+              <Suspense fallback={<div className="h-12 w-48 animate-pulse rounded-lg bg-muted" />}>
+                <TopBarActions role={role} />
               </Suspense>
             </div>
           </div>
@@ -75,33 +77,52 @@ async function RoleGate({ role, children }: { role: Role; children: React.ReactN
   return children;
 }
 
-async function UserBadge({ role }: { role: Role }) {
+/** Top bar (A6): notification bell with unread count + user menu (Profile, Sign out). */
+async function TopBarActions({ role }: { role: Role }) {
   const user = await requireRole(role);
-  const clinic = await getClinicName(user.clinicId);
+  const [clinic, unread] = await Promise.all([
+    getClinicName(user.clinicId),
+    apiGet<{ notifications: number }>("notifications/unread-count"),
+  ]);
+  const count = unread.ok ? unread.body.data.notifications : 0;
   const initials = user.name
     .replace(/^Dr\.?\s+/i, "")
     .split(/\s+/)
     .map((p) => p[0])
     .slice(0, 2)
-    .join("");
+    .join("")
+    .toUpperCase();
+  const home = ROLE_HOME[role];
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <div className="hidden min-w-0 text-right sm:block">
-        <p className="truncate text-sm font-semibold">{user.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{clinic ?? ROLE_LABEL[role]}</p>
-      </div>
-      <span
-        aria-hidden
-        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-primary"
+    <>
+      <Link
+        href={`${home}/notifications`}
+        className="relative flex size-12 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
       >
-        {initials}
-      </span>
-      <span className="sr-only">Signed in as {user.name}</span>
-    </div>
+        <Bell className="size-6" aria-hidden />
+        {count > 0 && (
+          <span
+            aria-hidden
+            className="tabular absolute top-1.5 right-1.5 flex min-w-5 items-center justify-center rounded-full border-2 border-card bg-primary px-1 text-xs leading-4 font-semibold text-primary-foreground"
+          >
+            {count > 99 ? "99+" : count}
+          </span>
+        )}
+      </Link>
+      <UserMenu
+        name={user.name}
+        subtitle={clinic ?? ROLE_LABEL[role]}
+        initials={initials}
+        profileHref={`${home}/profile`}
+        signInPath={role === "patient" ? "/patient-login" : "/login"}
+      />
+    </>
   );
 }
 
-function PageSkeleton() {
+/** Skeleton for a signed-in page while its data loads (also used by each role's loading.tsx). */
+export function PageSkeleton() {
   return (
     <div aria-hidden className="space-y-6">
       <div className="h-8 w-56 animate-pulse rounded-lg bg-muted" />

@@ -15,7 +15,7 @@ Requests can create and change database records; use a disposable local database
 3. Copy `.env.example` to `.env`. Set a unique `JWT_ACCESS_SECRET` of at least
    32 characters and configure the local MongoDB URI. Do not put `.env` values
    in the collection, environment, test report, or source control.
-4. Configure `SUPER_ADMIN_PASSWORD` with a unique password of at least 14
+4. Configure `SUPER_ADMIN_PASSWORD` with a unique password of at least 8
    characters. Set seed-account email overrides as needed.
 5. From `backend/`, run `npm run seed` and then `npm run dev`. The seed command
    creates the super admin, one clinic, a clinic admin, doctor, receptionist,

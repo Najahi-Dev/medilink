@@ -43,7 +43,7 @@ export function MobileNav({ role }: { role: Role }) {
             <NavLinks role={role} onNavigate={close} />
           </nav>
           <div className="border-t p-3">
-            <SignOutButton />
+            <SignOutButton signInPath={role === "patient" ? "/patient-login" : "/login"} />
           </div>
         </div>
       </dialog>

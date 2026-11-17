@@ -1,10 +1,9 @@
 const express = require("express");
+const { param } = require("express-validator");
 const limits = require("../middleware/rateLimits");
 const auth = require("../controllers/authController");
 const { authenticate, authorize, requirePasswordChanged } = require("../middleware/auth");
 const validate = require("../middleware/validate");
-const response = require("../utils/response");
-const asyncHandler = require("../utils/asyncHandler");
 
 const router = express.Router();
 // Per-IP ceiling on every public auth route, plus per-account limits where an identifier is sent.
@@ -13,6 +12,7 @@ const authLimiter = limits.authIp;
 router.post("/patients/register", authLimiter, auth.validators.patientRegister, validate, auth.patientRegister);
 router.post("/patients/login", authLimiter, limits.patientCodeSend, auth.validators.patientLogin, validate, auth.patientLogin);
 router.post("/patients/verify-otp", authLimiter, limits.patientCodeVerify, auth.validators.otpVerify, validate, auth.patientVerifyOtp);
+router.post("/patients/resend-id", authLimiter, limits.patientCodeSend, auth.validators.resendPatientId, validate, auth.resendIssuedPatientId);
 router.post("/patients/recover-id", authLimiter, limits.recovery, auth.validators.recovery, validate, auth.resendPatientId);
 router.post("/patients/recover-id/verify", authLimiter, limits.recovery, auth.validators.recoveryVerify, validate, auth.recoverPatientId);
 router.post("/staff/login", authLimiter, limits.staffLogin, auth.validators.staffLogin, validate, auth.staffLogin);
@@ -30,20 +30,10 @@ router.get("/sessions", authenticate, requirePasswordChanged, auth.listSessions)
 router.post("/logout-all", authenticate, requirePasswordChanged, auth.logoutAll);
 router.post("/patients/contact/otp", authLimiter, authenticate, authorize("patient"), auth.validators.patientContact, validate, auth.patientContactOtp);
 router.post("/patients/contact/verify", authLimiter, authenticate, authorize("patient"), auth.validators.patientContactVerify, validate, auth.verifyPatientContact);
+router.get("/patients/profile", authenticate, authorize("patient"), auth.getPatientProfile);
 router.patch("/patients/profile", authenticate, authorize("patient"), auth.validators.profile, validate, auth.completePatientProfile);
-router.get("/me", authenticate, requirePasswordChanged, asyncHandler(async (req, res) => {
-  const user = {
-    id: req.user._id,
-    name: req.user.name,
-    email: req.user.email,
-    mobile: req.user.mobile,
-    role: req.user.role,
-    patientId: req.user.role === "patient" ? req.user.patientId : undefined,
-    mustChangePassword: req.user.mustChangePassword,
-    isProfileComplete: req.user.isProfileComplete,
-    notificationPreferences: req.user.notificationPreferences,
-  };
-  return response(res, 200, "Current user", user);
-}));
+router.post("/sessions/:id/revoke", authenticate, requirePasswordChanged, param("id").isMongoId(), validate, auth.revokeSession);
+router.patch("/profile", authenticate, requirePasswordChanged, authorize("doctor", "receptionist", "clinic_admin", "super_admin"), auth.validators.ownProfile, validate, auth.updateOwnProfile);
+router.get("/me", authenticate, requirePasswordChanged, auth.me);
 
 module.exports = router;

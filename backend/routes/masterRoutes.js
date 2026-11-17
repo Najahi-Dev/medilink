@@ -18,6 +18,17 @@ const admin = [authenticate, requirePasswordChanged, authorize("super_admin")];
 const clinicAdminOrSuper = [...secured, authorize("clinic_admin", "super_admin"), (req, res, next) => req.user.role === "clinic_admin" ? clinicScope(req, res, next) : next()];
 
 router.get("/clinics", listValidators, validate, master.listClinics);
+// Super-admin clinic management (S3): list with admins / counts, and impact preview before deactivating.
+router.get("/clinics/summary", admin,
+  query("page").optional().isInt({ min: 1 }).toInt(),
+  query("limit").optional().isInt({ min: 1, max: 100 }).toInt(),
+  query("search").optional().isString().isLength({ max: 100 }),
+  query("status").optional().isIn(["active", "inactive"]),
+  query("city").optional().isString().isLength({ max: 100 }),
+  query("sortBy").optional().isIn(["name", "code", "city", "createdAt"]),
+  query("sortOrder").optional().isIn(["asc", "desc"]),
+  validate, master.clinicSummary);
+router.get("/clinics/:id/impact", admin, param("id").isMongoId(), validate, master.clinicImpact);
 router.post("/clinics", admin, master.validators.clinic, validate, master.createClinic);
 router.patch("/clinics/:id", admin, param("id").isMongoId(), master.validators.clinic, validate, master.updateClinic);
 router.delete("/clinics/:id", admin, param("id").isMongoId(), master.validators.deactivation, validate, require("../controllers/workflowController").deactivateClinic);

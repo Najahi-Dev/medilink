@@ -171,20 +171,108 @@ exports.getPatient = asyncHandler(async (req, res) => {
   return response(res, 200, "Patient retrieved", patient);
 });
 
+const CLINIC_FIELDS = ["name", "code", "address", "city", "phone", "email", "timezone", "location", "openingHours", "holidays"];
+const codeInUse = (error) => error?.code === 11000 && Object.keys(error.keyPattern || {}).includes("code");
+
 exports.createClinic = asyncHandler(async (req, res) => {
-  const clinic = await Clinic.create(req.body);
+  const fields = Object.fromEntries(CLINIC_FIELDS.filter((key) => req.body[key] !== undefined).map((key) => [key, req.body[key]]));
+  let clinic;
+  try {
+    clinic = await Clinic.create(fields);
+  } catch (error) {
+    if (codeInUse(error)) throw new AppError("That branch code is already used by another clinic", 409, "CLINIC_CODE_IN_USE");
+    throw error;
+  }
   await writeAudit(req, { action: "clinic.created", entity: "Clinic", entityId: clinic._id, after: clinic });
   return response(res, 201, "Clinic created", clinic);
+});
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Super-admin clinic list (screen S3): filters, sorting and paging, plus each clinic's admins,
+ * active doctors and upcoming appointments, and the list of cities for the filter.
+ */
+exports.clinicSummary = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = pagination(req.query);
+  const filter = {};
+  if (req.query.status === "active") filter.isActive = true;
+  if (req.query.status === "inactive") filter.isActive = false;
+  if (req.query.city) filter.city = req.query.city;
+  if (req.query.search) {
+    const pattern = { $regex: escapeRegex(req.query.search), $options: "i" };
+    filter.$or = [{ name: pattern }, { code: pattern }, { city: pattern }, { address: pattern }];
+  }
+  const sortField = ["name", "code", "city", "createdAt"].includes(req.query.sortBy) ? req.query.sortBy : "name";
+  const sort = { [sortField]: req.query.sortOrder === "desc" ? -1 : 1, _id: 1 };
+
+  const [clinics, total, cities] = await Promise.all([
+    Clinic.find(filter).sort(sort).collation({ locale: "en", strength: 2 }).skip(skip).limit(limit).lean(),
+    Clinic.countDocuments(filter),
+    Clinic.distinct("city", { city: { $nin: [null, ""] } }),
+  ]);
+  const ids = clinics.map((clinic) => clinic._id);
+  const [admins, doctors, upcoming] = await Promise.all([
+    ClinicStaff.find({ clinicId: { $in: ids }, role: "clinic_admin", isActive: true }).populate("userId", "name email isActive").lean(),
+    Doctor.aggregate([{ $match: { clinicId: { $in: ids }, isActive: true } }, { $group: { _id: "$clinicId", count: { $sum: 1 } } }]),
+    Appointment.aggregate([
+      { $match: { clinicId: { $in: ids }, startsAt: { $gt: new Date() }, status: { $in: ["pending", "confirmed"] } } },
+      { $group: { _id: "$clinicId", count: { $sum: 1 } } },
+    ]),
+  ]);
+  const countBy = (rows) => new Map(rows.map((row) => [String(row._id), row.count]));
+  const doctorCount = countBy(doctors);
+  const upcomingCount = countBy(upcoming);
+
+  const items = clinics.map((clinic) => ({
+    ...clinic,
+    admins: admins
+      .filter((membership) => String(membership.clinicId) === String(clinic._id) && membership.userId)
+      .map(({ userId }) => ({ id: userId._id, name: userId.name, email: userId.email, isActive: userId.isActive })),
+    doctorCount: doctorCount.get(String(clinic._id)) || 0,
+    upcomingAppointments: upcomingCount.get(String(clinic._id)) || 0,
+  }));
+  return response(res, 200, "Clinics retrieved", {
+    items,
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    filters: { cities: cities.sort((a, b) => a.localeCompare(b)) },
+  });
+});
+
+/** What deactivating a clinic would affect (shown before the super admin confirms). */
+exports.clinicImpact = asyncHandler(async (req, res) => {
+  const clinic = await Clinic.findById(req.params.id).select("name isActive").lean();
+  if (!clinic) throw new AppError("Clinic not found", 404);
+  const [staff, doctors, futureAppointments, patients] = await Promise.all([
+    ClinicStaff.aggregate([{ $match: { clinicId: clinic._id, isActive: true } }, { $group: { _id: "$role", count: { $sum: 1 } } }]),
+    Doctor.countDocuments({ clinicId: clinic._id, isActive: true }),
+    Appointment.countDocuments({ clinicId: clinic._id, startsAt: { $gt: new Date() }, status: { $in: ["pending", "confirmed", "arrived", "in_progress"] } }),
+    User.countDocuments({ role: "patient", clinicIds: clinic._id }),
+  ]);
+  const byRole = Object.fromEntries(staff.map((row) => [row._id, row.count]));
+  return response(res, 200, "Clinic impact", {
+    clinic,
+    staff: { clinicAdmins: byRole.clinic_admin || 0, receptionists: byRole.receptionist || 0, doctors: byRole.doctor || 0 },
+    activeDoctors: doctors,
+    futureAppointments,
+    linkedPatients: patients,
+  });
 });
 
 exports.updateClinic = asyncHandler(async (req, res) => {
   const before = await Clinic.findById(req.params.id);
   if (!before) throw new AppError("Clinic not found", 404);
   const updates = {};
-  for (const key of ["name", "code", "address", "phone", "email", "timezone", "openingHours", "holidays"]) {
+  for (const key of CLINIC_FIELDS) {
     if (req.body[key] !== undefined) updates[key] = req.body[key];
   }
-  const clinic = await Clinic.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true });
+  let clinic;
+  try {
+    clinic = await Clinic.findByIdAndUpdate(req.params.id, { $set: updates }, { returnDocument: "after", runValidators: true });
+  } catch (error) {
+    if (codeInUse(error)) throw new AppError("That branch code is already used by another clinic", 409, "CLINIC_CODE_IN_USE");
+    throw error;
+  }
   await writeAudit(req, { action: "clinic.updated", entity: "Clinic", entityId: clinic._id, before, after: clinic });
   return response(res, 200, "Clinic updated", clinic);
 });
@@ -242,7 +330,7 @@ exports.createSpecialization = asyncHandler(async (req, res) => {
 exports.updateSpecialization = asyncHandler(async (req, res) => {
   const before = await Specialization.findById(req.params.id);
   if (!before) throw new AppError("Specialization not found", 404);
-  const specialization = await Specialization.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: true });
+  const specialization = await Specialization.findByIdAndUpdate(req.params.id, { $set: req.body }, { returnDocument: "after", runValidators: true });
   await writeAudit(req, { action: "specialization.updated", entity: "Specialization", entityId: specialization._id, before, after: specialization });
   return response(res, 200, "Specialization updated", specialization);
 });
@@ -280,7 +368,7 @@ exports.updateService = asyncHandler(async (req, res) => {
   for (const key of ["name", "description", "durationMinutes", "price"]) {
     if (req.body[key] !== undefined) updates[key] = req.body[key];
   }
-  const service = await Service.findOneAndUpdate(filter, { $set: updates }, { new: true, runValidators: true });
+  const service = await Service.findOneAndUpdate(filter, { $set: updates }, { returnDocument: "after", runValidators: true });
   await writeAudit(req, { action: "service.updated", entity: "Service", entityId: service._id, before, after: service });
   return response(res, 200, "Service updated", service);
 });
@@ -410,7 +498,7 @@ exports.updatePatient = asyncHandler(async (req, res) => {
   for (const key of ["name", "dateOfBirth", "notificationPreferences"]) {
     if (req.body[key] !== undefined) allowed[key] = req.body[key];
   }
-  const patient = await User.findOneAndUpdate(filter, { $set: allowed }, { new: true, runValidators: true })
+  const patient = await User.findOneAndUpdate(filter, { $set: allowed }, { returnDocument: "after", runValidators: true })
     .select("name email mobile nic dateOfBirth patientId role isActive isProfileComplete notificationPreferences createdAt updatedAt");
   await writeAudit(req, { action: "patient.updated", entity: "User", entityId: patient._id, before, after: patient });
   return response(res, 200, "Patient updated", patient);
@@ -436,7 +524,7 @@ exports.changeRole = asyncHandler(async (req, res) => {
     await ClinicStaff.findOneAndUpdate(
       { userId: user._id, clinicId: req.body.clinicId },
       { $set: { userId: user._id, clinicId: req.body.clinicId, role: req.body.role, isActive: true } },
-      { upsert: true, new: true, setDefaultsOnInsert: true },
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
   } else {
     await ClinicStaff.updateMany({ userId: user._id }, { $set: { isActive: false } });
@@ -588,6 +676,12 @@ exports.validators = {
       }
     }),
     body("email").optional().isEmail().normalizeEmail(),
+    body("address").optional().isString().trim().isLength({ max: 300 }),
+    body("city").optional().isString().trim().isLength({ max: 100 }),
+    body("phone").optional({ values: "falsy" }).trim().matches(/^\+?[0-9\s()-]{7,20}$/),
+    body("location").optional({ values: "null" }).isObject(),
+    body("location.lat").optional({ values: "null" }).isFloat({ min: -90, max: 90 }).toFloat(),
+    body("location.lng").optional({ values: "null" }).isFloat({ min: -180, max: 180 }).toFloat(),
     body("openingHours").optional().isArray(),
     body("openingHours.*.dayOfWeek").optional().isInt({ min: 0, max: 6 }).toInt(),
     body("openingHours.*.open").optional().matches(/^([01]\d|2[0-3]):[0-5]\d$/),
