@@ -23,6 +23,8 @@ export function SearchableSelect({
   emptyText = "No matches",
   disabled,
   className,
+  invalid,
+  errorId,
 }: {
   id: string;
   label: string;
@@ -37,6 +39,9 @@ export function SearchableSelect({
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  /** Shows the error style and points screen readers at the error message. */
+  invalid?: boolean;
+  errorId?: string;
 }) {
   const items: SelectOption[] = allLabel ? [{ value: "", label: allLabel }, ...options] : options;
   const selected = items.find((item) => item.value === value) ?? null;
@@ -54,10 +59,12 @@ export function SearchableSelect({
         <Combobox.Label className="block text-sm leading-none font-medium select-none">{label}</Combobox.Label>
         <Combobox.Trigger
           id={id}
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid && errorId ? errorId : undefined}
           className={cn(
             "flex h-12 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3.5 text-left text-base outline-none pointer-fine:h-11",
             "hover:border-border-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-            "data-popup-open:border-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30",
+            "data-popup-open:border-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30",
           )}
         >
           <span className={cn("min-w-0 truncate", !selected && "text-muted-foreground")}>

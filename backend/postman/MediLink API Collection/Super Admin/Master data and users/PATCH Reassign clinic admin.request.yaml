@@ -1,0 +1,26 @@
+$kind: http-request
+description: |-
+  Purpose: Move a clinic admin to another active clinic; their sessions end so the new clinic applies at next sign-in
+  Access: Super admin
+url: "{{baseUrl}}/clinic-admins/{{userId}}/clinic"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "clinicId": "{{clinicId}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{superAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,409]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 1150

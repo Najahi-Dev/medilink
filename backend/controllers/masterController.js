@@ -441,22 +441,34 @@ const createStaffAccount = async (req, { role, clinicId, doctorDetails }) => {
   if (req.user.role !== "super_admin") ensureClinic(req);
   if (!clinicId) throw new AppError("clinicId is required", 422);
   if (!(await Clinic.exists({ _id: clinicId, isActive: true }))) throw new AppError("Active clinic not found", 404);
+  if (await User.exists({ email: req.body.email })) {
+    throw new AppError("An account with this email already exists", 409, "EMAIL_IN_USE");
+  }
+  if (req.body.mobile && await User.exists({ mobile: req.body.mobile })) {
+    throw new AppError("That phone number is already used by another account", 409, "MOBILE_IN_USE");
+  }
+  if (req.body.nic && await User.exists({ nic: String(req.body.nic).toUpperCase() })) {
+    throw new AppError("That NIC is already used by another account", 409, "NIC_IN_USE");
+  }
   const password = randomPassword();
   const user = await User.create({
     name: req.body.name,
     email: req.body.email,
-    mobile: req.body.mobile,
+    mobile: req.body.mobile || undefined,
+    nic: req.body.nic || undefined,
     role,
     passwordHash: await bcrypt.hash(password, 12),
     mustChangePassword: true,
+    isActive: req.body.isActive !== false,
+    clinicIds: [clinicId],
   });
   try {
-    const membership = await ClinicStaff.create({ userId: user._id, clinicId, role });
+    const membership = await ClinicStaff.create({ userId: user._id, clinicId, role, isActive: user.isActive });
     let doctor;
     if (role === "doctor") doctor = await Doctor.create({ ...doctorDetails, userId: user._id, clinicId });
     if (user.email) await sendEmail(user.email, "Your MediLink staff account", `Temporary password: ${password}. Change it at first sign-in.`);
     await writeAudit(req, { action: `${role}.created`, entity: role === "doctor" ? "Doctor" : "ClinicStaff", entityId: doctor?._id || membership._id, clinicId, after: { user: publicUser(user), membership, doctor } });
-    return { user, membership, doctor };
+    return { user, membership, doctor, temporaryPassword: password };
   } catch (error) {
     await ClinicStaff.deleteOne({ userId: user._id, clinicId });
     await Doctor.deleteOne({ userId: user._id });
@@ -481,9 +493,94 @@ exports.createReceptionist = asyncHandler(async (req, res) => {
   return response(res, 201, "Receptionist account created. Temporary password sent by email.", { user: publicUser(created.user), membership: created.membership });
 });
 
+/**
+ * Temporary passwords are emailed. Outside production (where emails only go to the console stub)
+ * they are also returned, so the person testing can hand them over. Never returned in production.
+ */
+const devOnly = (temporaryPassword) => (process.env.NODE_ENV === "production" ? {} : { temporaryPassword });
+
 exports.createClinicAdmin = asyncHandler(async (req, res) => {
   const created = await createStaffAccount(req, { role: "clinic_admin", clinicId: req.body.clinicId });
-  return response(res, 201, "Clinic admin account created. Temporary password sent by email.", { user: publicUser(created.user), membership: created.membership });
+  return response(res, 201, "Clinic admin account created. Temporary password sent by email.", {
+    user: publicUser(created.user),
+    membership: created.membership,
+    ...devOnly(created.temporaryPassword),
+  });
+});
+
+/**
+ * Clinic admin accounts (screen S4): search, clinic and status filters, sorting, paging; each row
+ * carries its clinic and last sign-in. Also returns the active clinics for the clinic pickers.
+ */
+exports.listClinicAdmins = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = pagination(req.query);
+  const filter = { role: "clinic_admin" };
+  if (req.query.status === "active") filter.isActive = true;
+  if (req.query.status === "inactive") filter.isActive = false;
+  if (req.query.clinicId) {
+    filter._id = { $in: await ClinicStaff.distinct("userId", { clinicId: req.query.clinicId, role: "clinic_admin" }) };
+  }
+  if (req.query.search) {
+    const pattern = { $regex: req.query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+    filter.$or = [{ name: pattern }, { email: pattern }, { mobile: pattern }];
+  }
+  const sortField = ["name", "email", "lastLoginAt", "createdAt"].includes(req.query.sortBy) ? req.query.sortBy : "name";
+  const sort = { [sortField]: req.query.sortOrder === "desc" ? -1 : 1, _id: 1 };
+
+  const [users, total, clinics] = await Promise.all([
+    User.find(filter).sort(sort).collation({ locale: "en", strength: 2 }).skip(skip).limit(limit)
+      .select("name email mobile nic isActive mustChangePassword lastLoginAt createdAt").lean(),
+    User.countDocuments(filter),
+    Clinic.find({ isActive: true }).select("name code").sort({ name: 1 }).lean(),
+  ]);
+  const memberships = await ClinicStaff.find({ userId: { $in: users.map((u) => u._id) }, role: "clinic_admin" })
+    .sort({ isActive: -1, updatedAt: -1 })
+    .populate("clinicId", "name code isActive")
+    .lean();
+  const clinicOf = new Map();
+  for (const membership of memberships) {
+    const key = String(membership.userId);
+    if (!clinicOf.has(key) && membership.clinicId) {
+      clinicOf.set(key, { id: membership.clinicId._id, name: membership.clinicId.name, code: membership.clinicId.code, isActive: membership.clinicId.isActive });
+    }
+  }
+  return response(res, 200, "Clinic admins retrieved", {
+    items: users.map((user) => ({ ...user, id: user._id, clinic: clinicOf.get(String(user._id)) || null })),
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    filters: { clinics: clinics.map((clinic) => ({ id: clinic._id, name: clinic.name, code: clinic.code })) },
+  });
+});
+
+/** Move a clinic admin to another clinic (S4 "Reassign clinic"). Their sessions end so the new scope applies. */
+exports.reassignClinicAdmin = asyncHandler(async (req, res) => {
+  const user = await User.findOne({ _id: req.params.id, role: "clinic_admin" });
+  if (!user) throw new AppError("Clinic admin not found", 404);
+  const clinic = await Clinic.findOne({ _id: req.body.clinicId, isActive: true }).select("name code");
+  if (!clinic) throw new AppError("Choose an active clinic", 422, "CLINIC_INACTIVE");
+  const previous = await ClinicStaff.findOne({ userId: user._id, role: "clinic_admin", isActive: true }).select("clinicId");
+  if (previous && String(previous.clinicId) === String(clinic._id)) {
+    throw new AppError("This admin already manages that clinic", 409, "SAME_CLINIC");
+  }
+  await ClinicStaff.updateMany({ userId: user._id, role: "clinic_admin", clinicId: { $ne: clinic._id } }, { $set: { isActive: false } });
+  await ClinicStaff.updateOne(
+    { userId: user._id, clinicId: clinic._id },
+    { $set: { role: "clinic_admin", isActive: user.isActive }, $unset: { disabledByClinic: 1 } },
+    { upsert: true },
+  );
+  user.clinicIds = [clinic._id];
+  user.sessionVersion += 1;
+  await user.save();
+  await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  await writeAudit(req, {
+    action: "clinic_admin.reassigned",
+    entity: "User",
+    entityId: user._id,
+    before: { clinicId: previous?.clinicId },
+    after: { clinicId: clinic._id },
+    clinicId: clinic._id,
+    flagged: true,
+  });
+  return response(res, 200, `Now managing ${clinic.name}`, { id: user._id, clinic: { id: clinic._id, name: clinic.name, code: clinic.code } });
 });
 
 exports.updatePatient = asyncHandler(async (req, res) => {
@@ -563,7 +660,7 @@ exports.resetUserPassword = asyncHandler(async (req, res) => {
   await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
   await writeAudit(req, { action: "user.password.reset", entity: "User", entityId: user._id, before, after: { mustChangePassword: true, sessionVersion: user.sessionVersion }, flagged: true });
   if (user.email) await sendEmail(user.email, "MediLink password reset", `Temporary password: ${temporaryPassword}. Change it at first sign-in.`);
-  return response(res, 200, "Temporary password sent to the user", null);
+  return response(res, 200, "Temporary password sent to the user", { email: user.email, ...devOnly(temporaryPassword) });
 });
 
 exports.forceLogout = asyncHandler(async (req, res) => {
@@ -692,7 +789,13 @@ exports.validators = {
   ],
   specialization: [body("name").trim().notEmpty()],
   service: [body("name").trim().isLength({ min: 2, max: 120 }), body("durationMinutes").isInt({ min: 5, max: 240 }).toInt(), body("price").optional().isFloat({ min: 0 }).toFloat(), body("clinicId").optional().isMongoId()],
-  staff: [body("name").trim().isLength({ min: 2, max: 120 }), body("email").isEmail().normalizeEmail(), body("mobile").optional().matches(/^\+?[0-9\s()-]{7,20}$/)],
+  staff: [
+    body("name").trim().isLength({ min: 2, max: 120 }),
+    body("email").isEmail().normalizeEmail(),
+    body("mobile").optional({ values: "falsy" }).matches(/^\+?[0-9\s()-]{7,20}$/),
+    body("nic").optional({ values: "falsy" }).trim().matches(/^\d{9}[VvXx]$|^\d{12}$/).toUpperCase(),
+    body("isActive").optional().isBoolean().toBoolean(),
+  ],
   doctor: [
     body("doctor").optional().isObject(),
     body("doctor.specializations").optional().isArray(),

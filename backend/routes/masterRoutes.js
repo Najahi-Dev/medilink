@@ -57,6 +57,17 @@ router.patch("/doctors/:id/active", clinicAdminOrSuper, param("id").isMongoId(),
 router.get("/staff", clinicStaff, listValidators, validate, master.listStaff);
 router.post("/staff/receptionists", clinicAdmin, master.validators.staff, validate, master.createReceptionist);
 router.post("/staff/clinic-admins", admin, master.validators.staff, body("clinicId").isMongoId(), validate, master.createClinicAdmin);
+// Clinic admin accounts (S4): list with clinic + last sign-in, and reassign to another clinic.
+router.get("/clinic-admins", admin,
+  query("page").optional().isInt({ min: 1 }).toInt(),
+  query("limit").optional().isInt({ min: 1, max: 100 }).toInt(),
+  query("search").optional().isString().isLength({ max: 100 }),
+  query("status").optional().isIn(["active", "inactive"]),
+  query("clinicId").optional().isMongoId(),
+  query("sortBy").optional().isIn(["name", "email", "lastLoginAt", "createdAt"]),
+  query("sortOrder").optional().isIn(["asc", "desc"]),
+  validate, master.listClinicAdmins);
+router.patch("/clinic-admins/:id/clinic", admin, param("id").isMongoId(), body("clinicId").isMongoId(), validate, master.reassignClinicAdmin);
 router.patch("/staff/:id", clinicAdmin, param("id").isMongoId(), master.validators.staffUpdate, validate, master.updateStaff);
 
 router.get("/patients", clinicStaff, listValidators, validate, master.listPatients);

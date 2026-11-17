@@ -87,6 +87,8 @@
         { "name": "GET Clinic staff", "request": { "method": "GET", "url": "{{baseUrl}}/staff?page=1&limit=20" } },
         { "name": "POST Create receptionist", "request": { "method": "POST", "url": "{{baseUrl}}/staff/receptionists" } },
         { "name": "POST Create clinic admin", "request": { "method": "POST", "url": "{{baseUrl}}/staff/clinic-admins" } },
+        { "name": "GET Clinic admins", "request": { "method": "GET", "url": "{{baseUrl}}/clinic-admins?page=1&limit=20" } },
+        { "name": "PATCH Reassign clinic admin", "request": { "method": "PATCH", "url": "{{baseUrl}}/clinic-admins/{{userId}}/clinic" } },
         { "name": "PATCH Update clinic staff", "request": { "method": "PATCH", "url": "{{baseUrl}}/staff/{{userId}}" } },
         { "name": "GET Patients", "request": { "method": "GET", "url": "{{baseUrl}}/patients?page=1&limit=20" } },
         { "name": "GET Search existing patient", "request": { "method": "GET", "url": "{{baseUrl}}/patients/search?search={{patientId}}&page=1&limit=20" } },

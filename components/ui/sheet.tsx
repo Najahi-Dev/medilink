@@ -53,8 +53,8 @@ function SheetContent({
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-6">{children}</div>
-        {footer && <div className="flex shrink-0 flex-col-reverse gap-2 border-t px-5 py-4 sm:flex-row sm:justify-end md:px-6">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 py-5 md:px-6">{children}</div>
+        {footer && <div className="flex shrink-0 flex-col-reverse gap-2 border-t px-5 py-4 sm:flex-row sm:flex-wrap sm:justify-end md:px-6">{footer}</div>}
       </SheetPrimitive.Popup>
     </SheetPrimitive.Portal>
   );
