@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Purpose: Send one test SMS with the saved SMS provider (SMSlenz or a custom web address); reports the remaining SMSlenz credit
+  Access: Super admin
+url: "{{baseUrl}}/settings/system/test-sms"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {"to":"+9477XXXXXXX"}
+auth:
+  type: bearer
+  credentials:
+    token: "{{superAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.equal(200);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 1560

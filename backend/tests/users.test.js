@@ -115,3 +115,50 @@ test("a deactivated account gets its own sign-in message, but only with the righ
   assert.equal(right.error?.statusCode, 403);
   assert.equal(right.error?.code, "ACCOUNT_INACTIVE");
 });
+
+test("change clinic: moves reception staff, and a doctor only after their bookings are cancelled", async () => {
+  const [central, kandy, closed] = await models.Clinic.create([
+    { name: "Central Clinic", code: "CEN2" }, { name: "Kandy Clinic", code: "KAN2" }, { name: "Closed", code: "CLO2", isActive: false },
+  ]);
+  const [desk, docUser, patient] = await models.User.create([
+    { name: "Desk", email: "desk2@example.test", role: "receptionist", clinicIds: [central._id] },
+    { name: "Doc", email: "doc2@example.test", role: "doctor", clinicIds: [central._id] },
+    { name: "Pat", mobile: "+94770000002", role: "patient" },
+  ]);
+  await models.ClinicStaff.create([
+    { userId: desk._id, clinicId: central._id, role: "receptionist" },
+    { userId: docUser._id, clinicId: central._id, role: "doctor" },
+  ]);
+  const doctor = await models.Doctor.create({ userId: docUser._id, clinicId: central._id, serviceIds: [new mongoose.Types.ObjectId()] });
+  await models.DoctorAvailability.create({ doctorId: doctor._id, clinicId: central._id, type: "weekly", dayOfWeek: 1, startTime: "09:00", endTime: "12:00" });
+  const future = new Date(Date.now() + 3 * 86_400_000);
+  const slot = await models.TimeSlot.create({ doctorId: doctor._id, clinicId: central._id, startsAt: future, endsAt: new Date(future.getTime() + 1_800_000), status: "booked" });
+  await models.TimeSlot.create({ doctorId: doctor._id, clinicId: central._id, startsAt: new Date(future.getTime() + 3_600_000), endsAt: new Date(future.getTime() + 5_400_000) });
+  await models.Appointment.create({ patientId: patient._id, doctorId: doctor._id, clinicId: central._id, timeSlotId: slot._id, startsAt: future, status: "confirmed" });
+
+  const call = (id, body) => invoke(master.changeUserClinic, req({ params: { id: String(id) }, body }));
+
+  assert.equal((await call(desk._id, { clinicId: String(central._id) })).error.code, "SAME_CLINIC");
+  assert.equal((await call(desk._id, { clinicId: String(closed._id) })).error.code, "CLINIC_INACTIVE");
+  const moved = await call(desk._id, { clinicId: String(kandy._id) });
+  assert.equal(moved.res.body.data.clinic.code, "KAN2");
+  const deskMemberships = await models.ClinicStaff.find({ userId: desk._id }).lean();
+  assert.deepEqual(deskMemberships.filter((m) => m.isActive).map((m) => String(m.clinicId)), [String(kandy._id)]);
+
+  const blocked = await call(docUser._id, { clinicId: String(kandy._id) });
+  assert.equal(blocked.res.statusCode, 409);
+  assert.equal(blocked.res.body.data.upcomingAppointments, 1);
+  assert.equal(String((await models.Doctor.findById(doctor._id)).clinicId), String(central._id), "nothing changes until the bookings are resolved");
+
+  const done = await call(docUser._id, { clinicId: String(kandy._id), strategy: "cancel" });
+  assert.equal(done.error, undefined);
+  assert.equal(done.res.body.data.cancelledAppointments, 1);
+  const after = await models.Doctor.findById(doctor._id).lean();
+  assert.equal(String(after.clinicId), String(kandy._id));
+  assert.deepEqual(after.serviceIds, []);
+  assert.equal(await models.DoctorAvailability.countDocuments({ doctorId: doctor._id, isActive: true }), 0);
+  assert.equal(await models.TimeSlot.countDocuments({ doctorId: doctor._id, status: "available" }), 0);
+  assert.equal((await models.Appointment.findOne({ doctorId: doctor._id })).status, "cancelled");
+
+  assert.equal((await call(patient._id, { clinicId: String(kandy._id) })).error.code, "NOT_CLINIC_STAFF");
+});

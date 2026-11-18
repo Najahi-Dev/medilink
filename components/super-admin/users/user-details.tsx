@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, CircleAlert, Eye, KeyRound, LogOut, UserCheck, UserX } from "lucide-react";
+import { ArrowLeftRight, Building2, CircleAlert, Eye, KeyRound, LogOut, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StatusBadge } from "@/components/status-badge";
@@ -15,6 +15,7 @@ import { Loader } from "@/components/ui/loader";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatCount, formatDateTime, formatLongDate } from "@/lib/format";
+import { ChangeClinicDialog } from "./change-clinic-dialog";
 import { ChangeRoleDialog } from "./change-role-dialog";
 import { RoleBadge, UserStatus } from "./user-badges";
 import { ROLE_NAME, isStaff, type UserDetail, type UserRow } from "./types";
@@ -37,6 +38,7 @@ export function UserDetails({ row, clinics }: { row: UserRow; clinics: ClinicRef
   const [user, setUser] = useState<UserDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [roleOpen, setRoleOpen] = useState(false);
+  const [clinicOpen, setClinicOpen] = useState(false);
   const [reset, setReset] = useState<{ email: string; temporaryPassword?: string } | null>(null);
 
   const load = async () => {
@@ -158,12 +160,21 @@ export function UserDetails({ row, clinics }: { row: UserRow; clinics: ClinicRef
                 </dl>
               </section>
 
-              {user.clinics.length > 0 && (
+              {(user.clinics.length > 0 || staff) && (
                 <section aria-labelledby={`clinics-${row.id}`}>
-                  <h3 id={`clinics-${row.id}`} className="text-base font-semibold">
-                    {user.role === "patient" ? "Registered at" : "Clinics"}
-                  </h3>
-                  <ul className="mt-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 id={`clinics-${row.id}`} className="text-base font-semibold">
+                      {user.role === "patient" ? "Registered at" : "Clinics"}
+                    </h3>
+                    {staff && user.isActive && (
+                      <Button variant="outline" size="sm" onClick={() => setClinicOpen(true)} className="h-12 pointer-fine:h-9">
+                        <Building2 aria-hidden className="text-brand" />
+                        {user.clinics.some((clinic) => clinic.membershipActive) ? "Change clinic" : "Assign clinic"}
+                      </Button>
+                    )}
+                  </div>
+                  {staff && !user.clinics.length && <p className="mt-2 text-muted-foreground">Not assigned to a clinic yet.</p>}
+                  <ul className="mt-3 space-y-2 empty:hidden">
                     {user.clinics.map((clinic) => (
                       <li key={`${clinic.id}-${clinic.role}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3">
                         <span className="min-w-0 break-words">
@@ -275,6 +286,7 @@ export function UserDetails({ row, clinics }: { row: UserRow; clinics: ClinicRef
       </Sheet>
 
       {user && staff && <ChangeRoleDialog user={user} clinics={clinics} open={roleOpen} onOpenChange={setRoleOpen} onChanged={refresh} />}
+      {user && staff && <ChangeClinicDialog user={user} clinics={clinics} open={clinicOpen} onOpenChange={setClinicOpen} onChanged={refresh} />}
 
       <Dialog open={reset !== null} onOpenChange={(next) => !next && setReset(null)}>
         <DialogContent>

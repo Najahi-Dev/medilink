@@ -116,8 +116,8 @@ export function ReportFilters({
         <p className="text-xs text-muted-foreground">Up to {formatCount(range.maxDays)} days, in clinic time.</p>
       </fieldset>
 
-      <div className="grid gap-4 lg:grid-cols-[auto_minmax(14rem,18rem)_auto] lg:items-end">
-        <fieldset className="min-w-0 space-y-2">
+      <div className="flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-6">
+        <fieldset className="min-w-0 space-y-2 lg:shrink-0">
           <legend className="text-sm font-medium">Group by</legend>
           <div className="flex flex-wrap gap-2">
             {GROUPS.map((group) => (
@@ -136,6 +136,7 @@ export function ReportFilters({
         </fieldset>
 
         <SearchableSelect
+          className="lg:w-72"
           id="report-metric"
           label="Compare by"
           options={METRICS.map((m) => ({ value: m.key, label: m.label }))}
@@ -145,7 +146,7 @@ export function ReportFilters({
           emptyText="No measure matches"
         />
 
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 lg:w-auto">
           <ClinicPicker clinics={clinics} selected={selected} onApply={(ids) => update({ clinicIds: ids.length ? ids.join(",") : null })} />
           <span aria-live="polite" className="flex size-12 items-center justify-center">
             {pending && <Loader size="sm" label="Updating the report" />}
@@ -173,13 +174,13 @@ function ClinicPicker({ clinics, selected, onApply }: { clinics: Clinic[]; selec
         setOpen(next);
       }}
     >
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-1.5 lg:flex-none">
         <span className="block text-sm leading-none font-medium" id="report-clinics-label">
           Clinics
         </span>
         <SheetTrigger
           render={
-            <Button variant="outline" className="w-full min-w-0 justify-between sm:w-64" aria-labelledby="report-clinics-label report-clinics-value" />
+            <Button variant="outline" className="w-full min-w-0 justify-between lg:w-64" aria-labelledby="report-clinics-label report-clinics-value" />
           }
         >
           <Building2 aria-hidden />

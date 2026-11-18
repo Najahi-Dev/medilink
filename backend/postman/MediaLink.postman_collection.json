@@ -547,6 +547,13 @@
             "method": "PATCH",
             "url": "{{baseUrl}}/roles/permissions"
           }
+        },
+        {
+          "name": "PATCH Change user clinic",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/users/{{userId}}/clinic"
+          }
         }
       ]
     },
@@ -967,6 +974,13 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/settings/system/security/reset"
+          }
+        },
+        {
+          "name": "POST Send test SMS",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/settings/system/test-sms"
           }
         }
       ]

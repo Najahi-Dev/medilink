@@ -39,7 +39,6 @@ const TABS = [
       { key: "notifications.emailEnabled", label: "Send appointment emails", type: "bool", default: true },
       { key: "notifications.smsEnabled", label: "Send appointment text messages", type: "bool", default: true },
       { key: "notifications.emailFrom", label: "Email sender", type: "string", default: "", maxLength: 120, env: "EMAIL_FROM", help: "For example: MediLink <no-reply@example.com>" },
-      { key: "notifications.smsFrom", label: "SMS sender ID", type: "string", default: "", maxLength: 11, env: "SMS_FROM" },
     ],
   },
   {
@@ -69,15 +68,19 @@ const TABS = [
   {
     id: "integrations",
     label: "Integrations",
-    description: "Email (SMTP) and SMS providers. Without them, messages are only logged on the server.",
+    description: "Email (SMTP) and SMS providers. Until they are set up, development only logs messages on the server.",
     fields: [
       { key: "integrations.smtpHost", label: "SMTP host", type: "string", default: "", maxLength: 200, env: "SMTP_HOST" },
       { key: "integrations.smtpPort", label: "SMTP port", type: "int", min: 1, max: 65535, default: 587, env: "SMTP_PORT" },
       { key: "integrations.smtpSecure", label: "Use TLS from the start (port 465)", type: "bool", default: false, env: "SMTP_SECURE" },
       { key: "integrations.smtpUser", label: "SMTP user name", type: "string", default: "", maxLength: 200, env: "SMTP_USER" },
       { key: "integrations.smtpPass", label: "SMTP password", type: "secret", default: "", env: "SMTP_PASS" },
-      { key: "integrations.smsProviderUrl", label: "SMS provider URL", type: "url", default: "", env: "SMS_PROVIDER_URL" },
-      { key: "integrations.smsProviderToken", label: "SMS provider token", type: "secret", default: "", env: "SMS_PROVIDER_TOKEN" },
+      { key: "integrations.smsProvider", label: "SMS provider", type: "select", options: [{ value: "smslenz", label: "SMSlenz" }, { value: "custom", label: "Custom web address" }], default: "smslenz", env: "SMS_PROVIDER" },
+      { key: "integrations.smslenzUserId", label: "SMSlenz user ID", type: "string", default: "", maxLength: 20, inputMode: "numeric", env: "SMSLENZ_USER_ID", help: "From API settings in your SMSlenz account." },
+      { key: "integrations.smslenzApiKey", label: "SMSlenz API key", type: "secret", default: "", env: "SMSLENZ_API_KEY" },
+      { key: "notifications.smsFrom", label: "SMS sender ID", type: "string", default: "", maxLength: 11, env: "SMS_FROM", help: "Your approved sender ID, exactly as SMSlenz shows it (capitals matter). Use SMSlenzDEMO while testing." },
+      { key: "integrations.smsProviderUrl", label: "Custom SMS web address", type: "url", default: "", env: "SMS_PROVIDER_URL", help: "Only for the custom provider: we POST { to, message, from } as JSON." },
+      { key: "integrations.smsProviderToken", label: "Custom SMS token", type: "secret", default: "", env: "SMS_PROVIDER_TOKEN", help: "Only for the custom provider: sent as a Bearer token." },
     ],
   },
   {

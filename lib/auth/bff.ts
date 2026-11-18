@@ -35,7 +35,7 @@ export const badOrigin = () => fail(403, "bad_origin", "Request blocked.");
 // Plain-language versions of backend messages people see on the sign-in screens (UI rules §8).
 const FRIENDLY: Record<string, string> = {
   "Invalid credentials": "That email and password don't match. Check them and try again.",
-  "Account temporarily locked": "Too many unsuccessful attempts. Please wait 15 minutes and try again.",
+  "Account temporarily locked": "Too many unsuccessful attempts, so this account is locked for a while. Please try again later.",
   "Account is inactive": "This account is no longer active. Please contact your clinic.",
   "This account has been deactivated":
     "This account has been deactivated, so you can't sign in. Ask your clinic administrator or MediLink support to reactivate it.",

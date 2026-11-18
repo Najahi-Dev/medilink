@@ -114,3 +114,38 @@ test("maintenance mode blocks everyone except super admins and open routes", asy
   await invoke(controller.saveTab, { params: { tab: "maintenance" }, body: { values: { "maintenance.enabled": false } } });
   assert.ok((await run("/appointments", "patient")).passed);
 });
+
+test("SMSlenz: sends the documented request, normalises numbers and reports refusals", async () => {
+  const sms = require("../services/smsService");
+  assert.equal(sms.toSriLankanE164("077 123 4567"), "+94771234567");
+  assert.equal(sms.toSriLankanE164("94771234567"), "+94771234567");
+  assert.equal(sms.toSriLankanE164("+94771234567"), "+94771234567");
+  assert.throws(() => sms.toSriLankanE164("12"));
+
+  await invoke(controller.saveTab, {
+    params: { tab: "integrations" },
+    body: { values: { "integrations.smsProvider": "smslenz", "integrations.smslenzUserId": "12", "integrations.smslenzApiKey": "key-123", "notifications.smsFrom": "SMSlenzDEMO" } },
+  });
+  const realFetch = global.fetch;
+  const calls = [];
+  try {
+    global.fetch = async (url, init) => {
+      calls.push({ url, body: JSON.parse(init.body) });
+      return new Response(JSON.stringify({ success: true, message: "SMS sent successfully", data: { campaign_id: 42, pages: 1, sms_credit_balance: "2,513.95" } }), { status: 200 });
+    };
+    const ok = await invoke(controller.testSms, { body: { to: "0771234567" } });
+    assert.equal(ok.error, undefined);
+    assert.deepEqual(ok.res.body.data, { provider: "smslenz", delivered: true, creditBalance: "2,513.95", pages: 1 });
+    assert.equal(calls[0].url, "https://smslenz.lk/api/send-sms");
+    assert.deepEqual({ ...calls[0].body, message: undefined }, { user_id: "12", api_key: "key-123", sender_id: "SMSlenzDEMO", contact: "+94771234567", message: undefined });
+
+    global.fetch = async () => new Response(JSON.stringify({ success: false, message: "Invalid API key" }), { status: 401 });
+    const bad = await invoke(controller.testSms, { body: { to: "+94771234567" } });
+    assert.equal(bad.error.code, "SMS_FAILED");
+    assert.match(bad.error.message, /Invalid API key/);
+    assert.ok(!bad.error.message.includes("key-123"), "the API key never appears in errors");
+    assert.ok(await models.AuditLog.exists({ action: "settings.sms.test_failed" }));
+  } finally {
+    global.fetch = realFetch;
+  }
+});

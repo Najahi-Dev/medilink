@@ -53,6 +53,7 @@ const settingsController = require("../controllers/settingsController");
 router.get("/settings/public", settingsController.publicSettings);
 router.get("/settings/system", superAdmin, permit("system.settings"), settingsController.getSystem);
 router.put("/settings/system/:tab", superAdmin, permit("system.settings"), settingsController.validators.save, validate, settingsController.saveTab);
+router.post("/settings/system/test-sms", superAdmin, permit("system.settings"), settingsController.validators.testSms, validate, settingsController.testSms);
 router.post("/settings/system/:tab/reset", superAdmin, permit("system.settings"), settingsController.validators.tab, validate, settingsController.resetTab);
 router.get("/settings", [...protectedRoute, authorize("super_admin", "clinic_admin")], query("clinicId").optional().isMongoId(), validate, (req, res, next) => {
   if (req.user.role === "clinic_admin") return clinicScope(req, res, next);

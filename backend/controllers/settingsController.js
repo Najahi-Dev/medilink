@@ -7,6 +7,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
 const { writeAudit } = require("../services/auditService");
 const settings = require("../services/settingsService");
+const { sendSms, toSriLankanE164 } = require("../services/smsService");
 const { TABS, TAB_BY_ID } = require("../config/systemSettings");
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -137,6 +138,33 @@ exports.resetTab = asyncHandler(async (req, res) => {
   });
 });
 
+/** Send one test SMS with the saved provider settings (S8 Integrations). */
+exports.testSms = asyncHandler(async (req, res) => {
+  let to;
+  try {
+    to = toSriLankanE164(req.body.to);
+  } catch (error) {
+    throw new AppError(error.message, 422, "INVALID_PHONE");
+  }
+  await settings.reload();
+  const provider = settings.get("integrations.smsProvider");
+  let result;
+  try {
+    result = await sendSms(to, "MediLink test message: SMS is set up correctly.");
+  } catch (error) {
+    await writeAudit(req, { action: "settings.sms.test_failed", entity: "Setting", after: { provider, to, reason: error.message }, flagged: true });
+    throw new AppError(error.message || "The SMS provider refused the message", 502, "SMS_FAILED");
+  }
+  await writeAudit(req, { action: "settings.sms.tested", entity: "Setting", after: { provider: result?.provider || provider, to } });
+  const stub = result?.provider === "development-stub";
+  return response(res, 200, stub ? "SMS isn't set up yet, so the message was only written to the server log" : "Test SMS sent", {
+    provider: result?.provider || provider,
+    delivered: !stub,
+    creditBalance: result?.creditBalance ?? null,
+    pages: result?.pages ?? null,
+  });
+});
+
 /** Public, no sign-in: what the sign-in and maintenance screens show. */
 exports.publicSettings = asyncHandler(async (_req, res) => response(res, 200, "Public settings", {
   systemName: settings.get("general.systemName"),
@@ -148,4 +176,5 @@ exports.publicSettings = asyncHandler(async (_req, res) => response(res, 200, "P
 exports.validators = {
   tab: [param("tab").isIn(TABS.map((t) => t.id))],
   save: [param("tab").isIn(TABS.map((t) => t.id)), body("values").isObject()],
+  testSms: [body("to").isString().trim().isLength({ min: 7, max: 20 })],
 };

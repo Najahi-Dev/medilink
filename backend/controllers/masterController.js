@@ -737,6 +737,80 @@ exports.changeRole = asyncHandler(async (req, res) => {
   return response(res, 200, "Role updated and sessions revoked", { user: publicUser(user), email: user.email, ...(temporaryPassword ? devOnly(temporaryPassword) : {}) });
 });
 
+/**
+ * Move a staff member (clinic admin, reception, doctor) to another clinic, keeping their role.
+ * Doctors: upcoming bookings at the old clinic must be cancelled first (strategy "cancel"), their
+ * weekly schedule and open slots there are switched off, and their services are cleared, because
+ * schedules and services belong to a clinic. The new clinic admin sets them up again.
+ * Every session ends so the person signs in to the new clinic.
+ */
+exports.changeUserClinic = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) throw new AppError("User not found", 404);
+  if (!["clinic_admin", "receptionist", "doctor"].includes(user.role)) {
+    throw new AppError("Only clinic staff belong to a clinic", 422, "NOT_CLINIC_STAFF");
+  }
+  if (!user.isActive) throw new AppError("Reactivate this account before moving it to another clinic", 422, "ACCOUNT_INACTIVE");
+  const clinic = await Clinic.findOne({ _id: req.body.clinicId, isActive: true }).select("name code");
+  if (!clinic) throw new AppError("Choose an active clinic", 422, "CLINIC_INACTIVE");
+  const current = await ClinicStaff.findOne({ userId: user._id, isActive: true }).select("clinicId").lean();
+  const doctor = user.role === "doctor" ? await Doctor.findOne({ userId: user._id }) : null;
+  if (user.role === "doctor" && !doctor) throw new AppError("This doctor has no doctor profile", 422, "DOCTOR_PROFILE_REQUIRED");
+  const fromClinicId = doctor?.clinicId || current?.clinicId || null;
+  if (fromClinicId && String(fromClinicId) === String(clinic._id)) {
+    throw new AppError(`They already work at ${clinic.name}`, 409, "SAME_CLINIC");
+  }
+
+  let cancelled = 0;
+  if (doctor) {
+    const upcoming = await Appointment.find({
+      doctorId: doctor._id,
+      startsAt: { $gt: new Date() },
+      status: { $in: ["pending", "confirmed", "arrived", "in_progress"] },
+    }).select("_id clinicId").lean();
+    if (upcoming.length && req.body.strategy !== "cancel") {
+      return response(res, 409, "Upcoming appointments must be cancelled before the move", { upcomingAppointments: upcoming.length });
+    }
+    for (const appointment of upcoming) {
+      await cancelAppointment({ appointmentId: appointment._id, actor: req.user, reason: "Doctor moved to another clinic", clinicId: appointment.clinicId, enforcePolicy: false });
+    }
+    cancelled = upcoming.length;
+    const { DoctorAvailability } = require("../models");
+    await DoctorAvailability.updateMany({ doctorId: doctor._id, isActive: true }, { $set: { isActive: false } });
+    await TimeSlot.deleteMany({ doctorId: doctor._id, startsAt: { $gt: new Date() }, status: { $in: ["available", "held", "blocked"] } });
+    doctor.clinicId = clinic._id;
+    doctor.serviceIds = [];
+    doctor.isActive = true;
+    doctor.disabledByClinic = false;
+    await doctor.save();
+  }
+
+  await ClinicStaff.updateMany({ userId: user._id, clinicId: { $ne: clinic._id } }, { $set: { isActive: false } });
+  await ClinicStaff.updateOne(
+    { userId: user._id, clinicId: clinic._id },
+    { $set: { role: user.role, isActive: true }, $unset: { disabledByClinic: 1 } },
+    { upsert: true },
+  );
+  user.clinicIds = [clinic._id];
+  user.sessionVersion += 1;
+  await user.save();
+  await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  await writeAudit(req, {
+    action: "user.clinic.changed",
+    entity: "User",
+    entityId: user._id,
+    before: { clinicId: fromClinicId, role: user.role },
+    after: { clinicId: clinic._id, role: user.role, cancelledAppointments: cancelled },
+    clinicId: clinic._id,
+    flagged: true,
+  });
+  return response(res, 200, `Moved to ${clinic.name}`, {
+    id: user._id,
+    clinic: { id: clinic._id, name: clinic.name, code: clinic.code },
+    cancelledAppointments: cancelled,
+  });
+});
+
 exports.resetUserPassword = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id);
   if (!user || user.role === "patient") throw new AppError("Staff account not found", 404);

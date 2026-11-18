@@ -90,6 +90,7 @@ router.get("/users", admin, permit("users.manage"),
   query("sortOrder").optional().isIn(["asc", "desc"]),
   validate, master.listUsers);
 router.get("/users/:id", admin, permit("users.manage"), param("id").isMongoId(), validate, master.getUserDetail);
+router.patch("/users/:id/clinic", admin, permit("users.manage"), param("id").isMongoId(), body("clinicId").isMongoId(), body("strategy").optional().isIn(["cancel"]), validate, master.changeUserClinic);
 router.patch("/users/:id/role", admin, permit("users.manage"), param("id").isMongoId(), master.validators.role, validate, master.changeRole);
 router.post("/users/:id/reset-password", admin, permit("users.security"), param("id").isMongoId(), validate, master.resetUserPassword);
 router.post("/users/:id/logout-all", admin, permit("users.security"), param("id").isMongoId(), validate, master.forceLogout);

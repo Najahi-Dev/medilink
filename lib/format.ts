@@ -70,7 +70,8 @@ const moneyBy = new Map<string, Intl.NumberFormat>();
 /** Amount in a currency the backend names (e.g. "LKR"), e.g. 2500 → "LKR 2,500.00". */
 export const formatMoneyIn = (amount: number, currency: string) => {
   if (!moneyBy.has(currency)) moneyBy.set(currency, new Intl.NumberFormat(LOCALE, { style: "currency", currency, currencyDisplay: "code" }));
-  return moneyBy.get(currency)!.format(amount).replace(/ /g, " ");
+  // Intl puts a no-break space after the code; a plain space wraps and copies more predictably.
+  return moneyBy.get(currency)!.format(amount).replace(/\u00a0/g, " ");
 };
 
 const oneDecimal = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
