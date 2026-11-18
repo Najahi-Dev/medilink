@@ -28,7 +28,7 @@ export default function LoaderPreview() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-screen-2xl flex-1 space-y-10 px-4 py-10 sm:px-6 lg:px-8">
         <header className="space-y-2">
           <h1 className="text-2xl leading-tight font-bold tracking-[-0.02em] sm:text-[1.75rem]">
             Loader preview

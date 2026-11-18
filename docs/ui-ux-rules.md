@@ -119,7 +119,7 @@ Rules:
 
 ### 2.4 Spacing, radius, elevation
 
-- 4 px grid (Tailwind spacing). Page gutters: `px-4 sm:px-6 lg:px-8`. Content max width: `max-w-screen-2xl` inside the signed-in AppShell (sidebar already takes 16 rem), `max-w-6xl` for public pages, `max-w-xl` for single-column confirmation/success screens.
+- 4 px grid (Tailwind spacing). Page gutters: `px-4 sm:px-6 lg:px-8`. Content max width: `max-w-screen-2xl` for the signed-in AppShell (sidebar already takes 16 rem) and public pages (header and content share it so they line up), `max-w-xl` for single-column confirmation/success screens.
 - Vertical rhythm: `space-y-6`–`space-y-8` between sections; `gap-2` (8 px) minimum between adjacent tap targets.
 - Radius: inputs/slots `rounded-lg`, cards/options `rounded-xl`, primary panels `rounded-2xl`, pills `rounded-full`.
 - Elevation: flat by default — `border` + at most `shadow-sm`. Floating/sticky bars may use a soft upward shadow. No heavy drop shadows, no glassmorphism except the sticky bottom bar's subtle `backdrop-blur`.
