@@ -19,12 +19,21 @@ export function AffectedAppointmentsDialog({
   affected,
   title,
   onChoose,
+  description,
+  keepLabel,
+  keepNote,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   affected: Affected | null;
   title: string;
   onChoose: (strategy: Strategy) => Promise<void>;
+  /** Replaces the default "would be outside opening hours" sentence. */
+  description?: string;
+  /** Replaces "Save and keep them". */
+  keepLabel?: string;
+  /** Replaces "Kept appointments stay booked." */
+  keepNote?: string;
 }) {
   const [pending, setPending] = useState<Strategy | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +66,7 @@ export function AffectedAppointmentsDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {formatCount(count)} booked {noun} would be outside opening hours. Nothing is saved until you choose what happens to {count === 1 ? "it" : "them"}.
+            {description ?? `${formatCount(count)} booked ${noun} would be outside opening hours.`} Nothing is saved until you choose what happens to {count === 1 ? "it" : "them"}.
           </DialogDescription>
         </DialogHeader>
 
@@ -79,7 +88,7 @@ export function AffectedAppointmentsDialog({
           <p className="text-sm text-muted-foreground">And {formatCount(affected.affectedCount - affected.affected.length)} more.</p>
         )}
 
-        <p className="text-sm text-muted-foreground">Cancelling tells each patient by notification, email or SMS. Kept appointments stay booked.</p>
+        <p className="text-sm text-muted-foreground">Cancelling tells each patient by notification, email or SMS. {keepNote ?? "Kept appointments stay booked."}</p>
         <FormMessage id="affected-message" error={error} />
 
         <DialogFooter>
@@ -88,7 +97,7 @@ export function AffectedAppointmentsDialog({
           </Button>
           <Button variant="outline" size="lg" onClick={() => choose("keep")} disabled={pending !== null}>
             {pending === "keep" && <Loader size="sm" label="Saving" className="text-current" />}
-            Save and keep {count === 1 ? "it" : "them"}
+            {keepLabel ?? `Save and keep ${count === 1 ? "it" : "them"}`}
           </Button>
           <Button variant="destructive" size="lg" onClick={() => choose("cancel")} disabled={pending !== null}>
             {pending === "cancel" && <Loader size="sm" label="Cancelling" className="text-current" />}

@@ -206,14 +206,14 @@ Admin (C11): assign, priority, internal notes, status; C12: admin ↔ staff chat
 | `/admin` | C3 | KPI cards; charts (over time, by status, service demand, doctor workload, busiest hours); lists |
 | `/admin/doctors` (+ `/[id]`) | C4 | List, form (temp password on create), deactivate with future-appointment handling, detail page (✅ CA-3; add is a side panel, not `/new`) |
 | `/admin/staff` | C5 | Reception staff list + form, reset password, deactivate; everyone at the clinic (✅ CA-4) |
-| `/admin/patients` (+ `/[id]`) | C6 | List, detail (history, requests), edit contact, deactivate / reactivate |
+| `/admin/patients` (+ `/[id]`) | C6 | List, detail (history, requests), edit contact, deactivate / reactivate (✅ CA-7; contact changes stay at reception) |
 | `/admin/services` | C7 | Services list + form (doctors assigned, types, duration, fee) (✅ CA-2) |
 | `/admin/clinic` | C8 | Clinic info, opening hours per weekday, holidays / closures (✅ CA-1) |
-| `/admin/schedules` | C9 | Doctor schedule grid, shifts, rooms, conflict highlights, copy week |
-| `/admin/appointments` | C10 | Monitoring table + Cancellations tab, detail drawer, export |
-| `/admin/tickets` | C11 | Complaints & inquiries: thread, internal notes, assign, priority, status; feedback summary |
-| `/admin/chat` | C12 | Admin ↔ staff chat, announcements |
-| `/admin/reports` | C13 | Report types, filters, charts, table, export PDF / Excel / CSV |
+| `/admin/schedules` | C9 | Doctor schedule grid, shifts, rooms, conflict highlights, copy week (✅ CA-5 without rooms and copy week) |
+| `/admin/appointments` | C10 | Monitoring table + Cancellations tab, detail drawer, export (✅ CA-6) |
+| `/admin/tickets` (+ `/[id]`) | C11 | Complaints & inquiries: thread, internal notes, assign, priority, status; feedback summary (✅ CA-10) |
+| `/admin/chat` | C12 | Admin ↔ staff chat, announcements (✅ CA-10) |
+| `/admin/reports` | C13 | Report types, filters, charts, table, export PDF / Excel / CSV (✅ CA-9, CSV) |
 | `/admin/users`, `/admin/settings` | C14 | Clinic users; slot length, booking window, cut-offs, reminders, auto-confirm, templates |
 | `/admin/notifications`, `/admin/profile` | C15, C16 | — |
 
@@ -304,9 +304,9 @@ Extend `lib/types.ts` first; the Mongoose models in `backend/` follow the same s
 | **2. Sign-in** | Staff login (lockout, Remember me), forgot / reset, temp password, Super Admin MFA + setup; patient register → ID → login → code → recover → complete profile | ✅ Done — connected to the backend (`/login`, `/patient-login`, `/register`, `/recover-id`, `/forgot-password`, `/change-password`, `/patient/welcome`) |
 | **3. Patient** | P4–P12, P15, P16 (rebuild booking with slot-taken handling) | |
 | **4. Doctor** | D3–D7 incl. calendar and conflict popup | |
-| **5. Reception** | R3–R10: schedule board, search-first registration, walk-in booking, check-in, ID recovery | |
+| **5. Reception** | R3–R11: schedule board, search-first registration, walk-in booking, check-in, ID recovery — see §12 (RC-0 to RC-7) | Next |
 | **6. Messaging** | Support requests, all chat screens, notifications for every role | |
-| **7. Clinic Admin** | C3–C16: management, schedules, settings, charts, reports — see §11 (CA-0 to CA-10) | Next |
+| **7. Clinic Admin** | C3–C16: management, schedules, settings, charts, reports — see §11 (CA-0 to CA-10) | ✅ Done |
 | **8. Super Admin** | S2–S9: clinics, users & roles, audit logs, settings, security — built first, see §10 | ✅ Done |
 | **9. Integrations** | PayHere, exports, live updates, full device QA | |
 
@@ -401,12 +401,12 @@ Each phase ships backend changes, screens and tests together, and reuses the SA 
 | **CA-2 Services (C7)** | List with price, duration, consultation types, doctors assigned; form; deactivate / reactivate | Create, update, deactivate | List including inactive with doctor counts; assign doctors from the service form; stop deactivation silently breaking future bookings | ✅ Done: `GET/POST /clinic/services`, `PATCH /clinic/services/:id` (+ `/active`); names unique per clinic; visit types per service (enforced at booking); doctor assignment keeps the "empty list = every service" rule and never leaves a doctor with none; deactivation reports upcoming bookings and doctors left without a service, then frees open slots |
 | **CA-3 Doctors (C4)** | List with search and status, add doctor (temporary password), detail tabs (profile, services, schedule, appointments), edit, deactivate with future-appointment handling (cancel or reschedule), reactivate, reset password | Create, update, deactivate with strategy, reactivate | Clinic-scoped list with filters and paging; clinic-scoped password reset and sign-out | ✅ Done: `GET/POST /clinic/doctors`, `GET/PATCH /clinic/doctors/:id`; doctor profile adds qualifications, SLMC number, experience, languages; deactivate / reactivate reuse `DELETE /doctors/:id` (cancels upcoming bookings) and `PATCH /doctors/:id/active`; list + detail page (schedule, time off, next appointments, account actions) |
 | **CA-4 Reception staff & clinic users (C5, C14 users)** | Reception list, add (temporary password), edit, reset password, deactivate / reactivate; read-only list of everyone at the clinic | Create receptionist, update staff, staff list | Clinic-scoped reset password, deactivate / reactivate and sign-out for reception | ✅ Done: `GET /clinic/staff` (everyone at the clinic, role / status / search; people moved to another clinic hidden), `POST/PATCH /clinic/reception`, `PATCH /clinic/reception/:userId/active`, `POST /clinic/staff/:userId/reset-password` and `/sign-out` (doctors and reception only); permission `staff.manage` |
-| **CA-5 Schedules (C9)** | Weekly grid per doctor, shifts, leave and blocks, conflict highlights, copy week, generate slots; agenda view on phones | Availability save, block, conflicts, copy week, generate slots | Week view endpoint (all doctors, one week); conflicts against booked appointments shown before saving | Next |
-| **CA-6 Appointments (C10)** | Monitoring table (date, doctor, status, source filters), Cancellations tab, detail drawer (history, payment, check-in), reschedule / cancel / status, CSV export | Clinic schedule, reschedule, cancel, status, print slip | Paged list with filters and search, cancellation reasons, CSV export | |
-| **CA-7 Patients (C6)** | List and search, detail (visits, requests, payments), edit contact, deactivate / reactivate | List, search, detail, update, deactivate | Visit history and payments on the detail; masked phone numbers in lists | |
-| **CA-8 Clinic settings (C14)** | Slot length, booking window, cancellation cut-off, reminder timing, auto-confirm, message templates; Save / Reset per section | One setting at a time; booking window and cut-off already read per clinic | Clinic-level catalog on top of the SA-8 system settings (clinic value → system value → default), saved a section at a time; backend reads slot length, reminders and auto-confirm from it | |
-| **CA-9 Dashboard & reports (C3, C13)** | Dashboard: KPIs, appointments over time, by status, service demand, doctor workload, busiest hours, today's list; Reports: report types, filters, charts, table, CSV export | Single-clinic report | Clinic dashboard endpoint (clinic time, rescheduled counted once, like SA-6); report grouped by doctor / service / day / hour with CSV | |
-| **CA-10 Complaints, chat & announcements (C11, C12)** | Complaints & inquiries (thread, internal notes, assign, priority, status, feedback summary); admin ↔ staff chat; announcements | Tickets, replies, feedback summary, conversations, announcements | Ticket list filters and paging; unread counts per thread. Shared with build phase 6 (Messaging) | |
+| **CA-5 Schedules (C9)** | Weekly grid per doctor, shifts, leave and blocks, conflict highlights, copy week, generate slots; agenda view on phones | Availability save, block, conflicts, copy week, generate slots | Week view endpoint (all doctors, one week); conflicts against booked appointments shown before saving | ✅ Done: `GET /clinic/schedules?week=` (every doctor, clinic time, conflicts: booked outside hours / during time off / clinic closed, sessions outside clinic hours), `PUT /clinic/schedules/:doctorId/weekly` (replaces the repeating pattern; inside clinic hours; 409 keep / cancel), `POST/DELETE /clinic/schedules/time-off` (clinic time; notify or cancel clashing bookings). Copy week left out (weekly hours already repeat); rooms not built |
+| **CA-6 Appointments (C10)** | Monitoring table (date, doctor, status, source filters), Cancellations tab, detail drawer (history, payment, check-in), reschedule / cancel / status, CSV export | Clinic schedule, reschedule, cancel, status, print slip | Paged list with filters and search, cancellation reasons, CSV export | ✅ Done: `GET /clinic/appointments` (clinic-local dates, doctor / status / source / cancelled-by / search, Cancellations view, phones masked), `GET /clinic/appointments/:id` (history, payments, full contact), `/export` (CSV), `GET /clinic/slots` (reschedule picker); actions reuse `/appointments/:id/status`, `/cancel`, `/reschedule` |
+| **CA-7 Patients (C6)** | List and search, detail (visits, requests, payments), edit contact, deactivate / reactivate | List, search, detail, update, deactivate | Visit history and payments on the detail; masked phone numbers in lists | ✅ Done: `GET /clinic/patients` (booked or registered here; masked phone and email; visits, missed, last / next visit), `GET /clinic/patients/:id` (full contact, appointments, requests, payments; viewing is audited), `PATCH /clinic/patients/:id` (name, date of birth, message choices; contact details stay with reception verification); deactivate / reactivate reuse `PATCH /patients/:id/active` |
+| **CA-8 Clinic settings (C14)** | Slot length, booking window, cancellation cut-off, reminder timing, auto-confirm, message templates; Save / Reset per section | One setting at a time; booking window and cut-off already read per clinic | Clinic-level catalog on top of the SA-8 system settings (clinic value → system value → default), saved a section at a time; backend reads slot length, reminders and auto-confirm from it | ✅ Done: catalog `backend/config/clinicSettings.js` (booking window, cancellation cut-off, auto-confirm, 24h / 2h reminders, 4 message templates with placeholders); value = clinic → system → default; `GET /clinic/settings`, `PUT /clinic/settings/:section`, `POST …/reset`; booking honours auto-confirm; booking / cancel / reschedule / reminder messages use the templates in clinic time. Slot length stays per doctor |
+| **CA-9 Dashboard & reports (C3, C13)** | Dashboard: KPIs, appointments over time, by status, service demand, doctor workload, busiest hours, today's list; Reports: report types, filters, charts, table, CSV export | Single-clinic report | Clinic dashboard endpoint (clinic time, rescheduled counted once, like SA-6); report grouped by doctor / service / day / hour with CSV | ✅ Done: `GET /clinic/overview` (this month vs last, 12 months, busiest hours and weekdays, doctor workload, service demand), `GET /clinic/reports` (report engine limited to the clinic; group by service, doctor, month, day, weekday or hour; CSV). Day / weekday / hour groupings also available to super admins |
+| **CA-10 Complaints, chat & announcements (C11, C12)** | Complaints & inquiries (thread, internal notes, assign, priority, status, feedback summary); admin ↔ staff chat; announcements | Tickets, replies, feedback summary, conversations, announcements | Ticket list filters and paging; unread counts per thread. Shared with build phase 6 (Messaging) | ✅ Done: tickets gain type, priority, reference (`T-XXXXXX`) and resolved time; `GET /clinic/tickets` (open first by priority, filters, counts, rating summary, assignees), `GET/PATCH /clinic/tickets/:id`, `POST /clinic/tickets/:id/messages` (reply notifies, internal notes never shown to patients); `GET /clinic/conversations` (names, last message, unread); chat, close and announcements reuse `/conversations/*`; messages refresh every 10 s |
 
 **Decisions needed for the Clinic Admin section**
 
@@ -414,3 +414,32 @@ Each phase ships backend changes, screens and tests together, and reuses the SA 
 2. Schedules (CA-5): rooms are in the spec. Add rooms now, or leave them out like logo uploads?
 3. Message templates (CA-8): plain text with placeholders (`{patient}`, `{time}`), English only for now?
 4. Reports (CA-9): CSV only, like SA-7?
+
+---
+
+## 12. Reception section (R3–R11)
+
+Next after the Clinic Admin section. Reception works at **one** clinic (clinic name in the top bar, no
+switcher) and is the clinic's front desk: today's board, finding or registering patients, booking for
+them, checking them in, answering their messages. Speed matters more than anywhere else: search-first,
+keyboard friendly, few clicks per patient. Phases follow a receptionist's day and reuse the CA building
+blocks (clinic-time helpers, DataTable, side panels, slot picker, appointment actions, chat).
+
+| Phase | Screens | Backend ready | Backend to add | Status |
+| --- | --- | --- | --- | --- |
+| **RC-0 Foundations & profile (R11)** | Real data instead of mock on the reception home, profile (details, password, devices), notifications page, phase labels on "Coming soon" screens | Own profile, sessions, notifications, clinic in `/auth/me`, `/clinic/today` | None | Next |
+| **RC-1 Day board (R3)** | Date picker (today by default), stat cards (booked, waiting, arrived, with doctor, done, no-shows), schedule board with a column per doctor on wide screens and a grouped list on phones, one-tap check-in from the board | Clinic schedule list, status changes | Day board in clinic time (`GET /clinic/board?date=`: doctors, their sessions, every appointment that day); today's `/appointments/schedule` uses UTC days | |
+| **RC-2 Find & register patients (R4, R5)** | Search first by Patient ID, name, NIC, phone or email; "No patient found" leads to Register; registration form for walk-in / phone patients with a duplicate warning (same NIC or phone); Patient ID shown and sent by SMS / email; patient card with recent visits | Patient search (exact matches across clinics, masked), patient registration | Duplicate check before saving (NIC / phone / email, with the matching patient masked); link a found patient to this clinic | |
+| **RC-3 Patient ID recovery at the desk (R4a)** | Identity check (NIC + date of birth, ID shown in person), update mobile or email with a code sent to the new contact, resend the Patient ID | Patient self-service recovery | Staff-assisted recovery: verify identity, contact-change code to the new number / email, resend ID; every step audited | |
+| **RC-4 Book for a patient (R6)** | From a patient (or `?patient=`): service, doctor, day and time (same slot picker as reschedule), visit type, source (walk-in / phone), payment status (paid at desk / pay later); "slot taken" handling keeps the other inputs; confirmation with print slip | Hold slot, book, payments, print slip | Open the clinic slot / doctor / service lists to reception (today admin-only); walk-in "next free slot today" shortcut | |
+| **RC-5 Appointment desk (R7, R8)** | Appointment page: arrive (check-in time), start / complete, no-show, reschedule popup, cancel with reason and **who asked** (patient / clinic), take payment (cash / card), print slip | Status changes, reschedule, cancel, payments, print slip; `/clinic/appointments/:id` | Let reception use the appointment detail; record "requested by" on cancel (today it is inferred from the role) | |
+| **RC-6 Requests & chat inbox (R9)** | One inbox for patient chats and support requests, thread view, quick-reply templates, Convert to booking, Close; unread counts | Conversations, messages, convert to booking, tickets, `/clinic/conversations` and `/clinic/tickets` (admin-only) | Open the inbox lists to reception; quick-reply templates (clinic setting) | |
+| **RC-7 Daily reports (R10)** | One day (or a short range): appointments, arrivals, no-shows, cancellations; by doctor and by hour; chart + table; CSV export and print | Reception daily stats and CSV | Use clinic time (today UTC); add breakdown by doctor and hour (reuse the report engine) | |
+
+**Decisions needed for the Reception section**
+
+1. Walk-ins when every slot is taken (RC-4): refuse, or allow an "extra" booking outside slots?
+2. Payment at the desk (RC-4, RC-5): cash and card only, or also record PayHere links sent to the patient?
+3. Print slip (RC-4, RC-5): browser print of a simple page, or a PDF?
+4. Quick replies (RC-6): fixed set for every clinic, or edited by the clinic admin in Clinic settings?
+5. Can reception deactivate a patient? (Today only clinic admins and super admins can.)

@@ -11,7 +11,9 @@ const { clinicToday } = require("../utils/schedule");
 const { APP_TIMEZONE } = require("../services/auditService");
 const { localDayStart, csvCell } = require("./auditController");
 
-const GROUPS = ["clinic", "service", "doctor", "month"];
+const GROUPS = ["clinic", "service", "doctor", "month", "day", "weekday", "hour"];
+/** Groupings that are points in time, listed in order with empty ones filled in. */
+const TIME_GROUPS = ["month", "day", "weekday", "hour"];
 const MAX_DAYS = 366;
 const DEFAULT_DAYS = 90;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -93,7 +95,16 @@ const build = async (q) => {
     status: { $ne: "rescheduled" },
     ...(clinicIds.length ? { clinicId: { $in: clinicIds.map((id) => new mongoose.Types.ObjectId(id)) } } : {}),
   };
-  const key = { clinic: "$clinicId", service: "$serviceId", doctor: "$doctorId", month: monthOf("$startsAt") }[groupBy];
+  const key = {
+    clinic: "$clinicId",
+    service: "$serviceId",
+    doctor: "$doctorId",
+    month: monthOf("$startsAt"),
+    day: { $dateToString: { format: "%Y-%m-%d", date: "$startsAt", timezone: APP_TIMEZONE } },
+    // ISO weekday: 1 = Monday ... 7 = Sunday, in clinic time.
+    weekday: { $toString: { $isoDayOfWeek: { date: "$startsAt", timezone: APP_TIMEZONE } } },
+    hour: { $toString: { $hour: { date: "$startsAt", timezone: APP_TIMEZONE } } },
+  }[groupBy];
 
   const [result] = await Appointment.aggregate([
     { $match: match },
@@ -143,7 +154,8 @@ const build = async (q) => {
       return d ? { label: d.userId?.name || "Doctor", detail: clinicById.get(String(d.clinicId))?.code || null } : { label: "Removed doctor", detail: null };
     };
   } else {
-    label = (month) => ({ label: month, detail: null });
+    // Time groupings: the key itself ("2026-11", "2026-11-18", weekday "1"-"7", hour "0"-"23").
+    label = (k) => ({ label: k, detail: null });
   }
 
   const rowByKey = new Map(result.rows.map((row) => [String(row._id), row]));
@@ -155,10 +167,12 @@ const build = async (q) => {
   }
   const months = monthsBetween(startDate.slice(0, 7), endDate.slice(0, 7));
   if (groupBy === "month") keys = months;
+  if (groupBy === "day") keys = Array.from({ length: days }, (_, i) => addDays(startDate, i));
+  if (groupBy === "weekday") keys = ["1", "2", "3", "4", "5", "6", "7"];
+  if (groupBy === "hour") keys = Array.from({ length: 24 }, (_, h) => String(h));
 
   const rows = keys.map((k) => ({ key: k === null ? "none" : String(k), ...label(k), ...finish(rowByKey.get(String(k))) }));
-  if (groupBy === "month") rows.sort((a, b) => a.key.localeCompare(b.key));
-  else rows.sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
+  if (!TIME_GROUPS.includes(groupBy)) rows.sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
 
   const trendByMonth = new Map(result.trend.map((row) => [row._id, row]));
   return {
@@ -173,25 +187,43 @@ const build = async (q) => {
   };
 };
 
-const GROUP_HEADER = { clinic: "Clinic", service: "Service", doctor: "Doctor", month: "Month" };
+const GROUP_HEADER = { clinic: "Clinic", service: "Service", doctor: "Doctor", month: "Month", day: "Day", weekday: "Weekday", hour: "Hour (clinic time)" };
+const WEEKDAY = { 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday", 7: "Sunday" };
+const csvLabel = (groupBy, row) => (groupBy === "weekday" ? WEEKDAY[row.key] : groupBy === "hour" ? `${row.key.padStart(2, "0")}:00` : row.label);
 
 exports.crossClinic = asyncHandler(async (req, res) => {
   const report = await build(req.query);
   if (req.query.format !== "csv") return response(res, 200, "Cross-clinic report", report);
+  return sendCsv(res, report);
+});
 
+/**
+ * Clinic admin reports (C13): the same engine, always limited to the admin's own clinic and never
+ * grouped by clinic. Other clinics' names are not returned.
+ */
+exports.clinicReport = asyncHandler(async (req, res) => {
+  const groupBy = req.query.groupBy && req.query.groupBy !== "clinic" ? req.query.groupBy : "service";
+  const report = await build({ ...req.query, groupBy, clinicIds: String(req.clinicId) });
+  delete report.clinics;
+  delete report.clinicIds;
+  if (req.query.format !== "csv") return response(res, 200, "Clinic report", report);
+  return sendCsv(res, report);
+});
+
+const sendCsv = (res, report) => {
   const header = [GROUP_HEADER[report.groupBy], report.groupBy === "clinic" ? "Code" : "Clinic", "Appointments", "Completed", "Cancelled", "No-shows",
     "Cancellation rate (%)", "No-show rate (%)", "Unique patients", `Revenue (${report.currency})`, "Average rating", "Reviews"];
   const line = (name, detail, m) => [name, detail ?? "", m.total, m.completed, m.cancelled, m.noShow, m.cancellationRate, m.noShowRate,
     m.patients, m.revenue.toFixed(2), m.averageRating ?? "", m.reviews];
   const lines = [
     header,
-    ...report.rows.map((r) => line(r.label, r.detail, r)),
+    ...report.rows.map((r) => line(csvLabel(report.groupBy, r), r.detail, r)),
     line("All", "", report.totals),
   ].map((cells) => cells.map(csvCell).join(","));
   res.setHeader("content-type", "text/csv; charset=utf-8");
   res.setHeader("content-disposition", `attachment; filename="medilink-report-by-${report.groupBy}-${report.range.startDate}-to-${report.range.endDate}.csv"`);
   return res.status(200).send(lines.join("\r\n"));
-});
+};
 
 exports.validators = [
   query("startDate").optional().matches(ISO_DAY),

@@ -694,6 +694,153 @@
             "method": "POST",
             "url": "{{baseUrl}}/clinic/staff/{{userId}}/sign-out"
           }
+        },
+        {
+          "name": "GET My clinic week schedule",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/schedules?week=2026-11-16"
+          }
+        },
+        {
+          "name": "PUT My clinic doctor weekly hours",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/clinic/schedules/{{doctorId}}/weekly"
+          }
+        },
+        {
+          "name": "POST My clinic doctor time off",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/schedules/time-off"
+          }
+        },
+        {
+          "name": "DELETE My clinic doctor time off",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/clinic/schedules/time-off/{{timeOffId}}"
+          }
+        },
+        {
+          "name": "GET My clinic appointments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/appointments?from=2026-11-18&to=2026-11-24"
+          }
+        },
+        {
+          "name": "GET My clinic appointments CSV",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/appointments/export?from=2026-11-18&to=2026-11-24"
+          }
+        },
+        {
+          "name": "GET My clinic appointment",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/appointments/{{appointmentId}}"
+          }
+        },
+        {
+          "name": "GET My clinic open slots",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/slots?doctorId={{doctorId}}&date=2026-11-20"
+          }
+        },
+        {
+          "name": "GET My clinic patients",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/patients?status=all"
+          }
+        },
+        {
+          "name": "GET My clinic patient",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/patients/{{patientId}}"
+          }
+        },
+        {
+          "name": "PATCH My clinic patient",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic/patients/{{patientId}}"
+          }
+        },
+        {
+          "name": "GET My clinic settings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/settings"
+          }
+        },
+        {
+          "name": "PUT My clinic settings section",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/clinic/settings/booking"
+          }
+        },
+        {
+          "name": "POST My clinic settings section reset",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/settings/booking/reset"
+          }
+        },
+        {
+          "name": "GET My clinic overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/overview"
+          }
+        },
+        {
+          "name": "GET My clinic report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/reports?groupBy=service"
+          }
+        },
+        {
+          "name": "GET My clinic requests",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/tickets?view=open"
+          }
+        },
+        {
+          "name": "GET My clinic request",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/tickets/{{ticketId}}"
+          }
+        },
+        {
+          "name": "PATCH My clinic request",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic/tickets/{{ticketId}}"
+          }
+        },
+        {
+          "name": "POST My clinic request reply",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/tickets/{{ticketId}}/messages"
+          }
+        },
+        {
+          "name": "GET My clinic conversations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/conversations"
+          }
         }
       ]
     },

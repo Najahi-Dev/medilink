@@ -271,9 +271,20 @@ const supportTicketSchema = new Schema(
     assignedTo: ref("User"),
     messages: [{ authorId: ref("User"), body: String, internal: { type: Boolean, default: false }, createdAt: { type: Date, default: Date.now } }],
     feedback: { rating: Number, comment: String },
+    // CA-10 (C11): what kind of request, how urgent, a short reference to quote, when it was resolved.
+    type: { type: String, enum: ["complaint", "inquiry", "feedback"], default: "inquiry", index: true },
+    priority: { type: String, enum: ["low", "normal", "high", "urgent"], default: "normal", index: true },
+    reference: { type: String, unique: true, sparse: true },
+    resolvedAt: Date,
   },
   timestamps,
 );
+// "T-4F7K2Q": short enough to read out on the phone; no 0/O or 1/I to confuse.
+supportTicketSchema.pre("validate", function setReference() {
+  if (this.reference) return;
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  this.reference = `T-${Array.from({ length: 6 }, () => letters[require("crypto").randomInt(letters.length)]).join("")}`;
+});
 const conversationSchema = new Schema(
   {
     participants: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], required: true },

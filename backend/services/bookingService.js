@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { TimeSlot, Appointment, User, Setting, Doctor, Clinic, Service } = require("../models");
 const AppError = require("../utils/AppError");
 const { notifyUser } = require("./notificationService");
+const clinicSettings = require("./clinicSettingsService");
 
 const activeStatuses = ["pending", "confirmed", "arrived", "in_progress"];
 // ASSUMPTION: Slot holds expire after five minutes unless a caller supplies another value.
@@ -46,6 +47,7 @@ const bookAppointment = async ({
 }) => {
   const session = await mongoose.startSession();
   let appointment;
+  let initialStatus = "confirmed";
   try {
     await session.withTransaction(async () => {
       const filter = { _id: slotId, status: "available" };
@@ -84,6 +86,8 @@ const bookAppointment = async ({
       if (!doctor.consultationTypes.includes(selectedConsultationType)) {
         throw new AppError("Consultation type is not available for this doctor", 422);
       }
+      // Clinic setting (C14): online bookings may wait for the clinic to confirm them.
+      initialStatus = bookingSource === "online" && !(await clinicSettings.get(slot.clinicId, "autoConfirm")) ? "pending" : "confirmed";
       [appointment] = await Appointment.create([{
         patientId,
         doctorId: slot.doctorId,
@@ -97,9 +101,9 @@ const bookAppointment = async ({
         reason,
         bookingSource,
         internalNotes,
-        status: "confirmed",
+        status: initialStatus,
         bookedBy,
-        statusHistory: [{ status: "confirmed", at: new Date(), by: bookedBy }],
+        statusHistory: [{ status: initialStatus, at: new Date(), by: bookedBy }],
       }], { session });
       await User.updateOne({ _id: patient._id }, { $addToSet: { clinicIds: slot.clinicId } }, { session });
     });
@@ -112,8 +116,10 @@ const bookAppointment = async ({
   const patient = await User.findById(patientId);
   await notifyUser(patient, {
     type: "appointment.booked",
-    title: "Appointment confirmed",
-    body: `Your appointment is scheduled for ${appointment.startsAt.toISOString()}.`,
+    title: initialStatus === "pending" ? "Appointment requested" : "Appointment confirmed",
+    body: initialStatus === "pending"
+      ? `${await clinicSettings.appointmentMessage(appointment._id, "template.booked")} The clinic will confirm it soon.`
+      : await clinicSettings.appointmentMessage(appointment._id, "template.booked"),
     data: { appointmentId: appointment._id },
   });
   return appointment;
@@ -171,7 +177,7 @@ const cancelAppointment = async ({ appointmentId, actor, reason, clinicId, docto
   await notifyUser(patient, {
     type: "appointment.cancelled",
     title: "Appointment cancelled",
-    body: `Your appointment was cancelled. Reason: ${reason}`,
+    body: await clinicSettings.appointmentMessage(appointment._id, "template.cancelled", { reason, fallback: `Your appointment was cancelled. Reason: ${reason}` }),
     data: { appointmentId: appointment._id },
   });
   return appointment;
@@ -248,7 +254,7 @@ const rescheduleAppointment = async ({ appointmentId, newSlotId, actor, clinicId
   await notifyUser(await User.findById(patientId), {
     type: "appointment.rescheduled",
     title: "Appointment rescheduled",
-    body: `Your appointment is now scheduled for ${appointment.startsAt.toISOString()}.`,
+    body: await clinicSettings.appointmentMessage(appointment._id, "template.rescheduled"),
     data: { appointmentId: appointment._id },
   });
   return appointment;

@@ -43,6 +43,51 @@ exports.myClinic = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Clinic dashboard charts (CA-9, C3), from the report engine limited to this clinic: 12 months of
+ * appointments, busiest hours and weekdays (90 days), doctor workload (30 days), service demand
+ * (90 days), and this month against last month. Clinic time; rescheduled bookings counted once.
+ */
+exports.overview = asyncHandler(async (req, res) => {
+  const { build } = require("./reportsController");
+  const today = clinicToday(APP_TIMEZONE).toISOString().slice(0, 10);
+  const back = (days) => {
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - days);
+    return d.toISOString().slice(0, 10);
+  };
+  const yearStart = (() => {
+    const d = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() - 11);
+    return d.toISOString().slice(0, 10);
+  })();
+  const clinicIds = String(req.clinicId);
+  const [months, hours, weekdays, doctors, services] = await Promise.all([
+    build({ groupBy: "month", startDate: yearStart, endDate: today, clinicIds }),
+    build({ groupBy: "hour", startDate: back(89), endDate: today, clinicIds }),
+    build({ groupBy: "weekday", startDate: back(89), endDate: today, clinicIds }),
+    build({ groupBy: "doctor", startDate: back(29), endDate: today, clinicIds }),
+    build({ groupBy: "service", startDate: back(89), endDate: today, clinicIds }),
+  ]);
+  const [lastMonth, thisMonth] = months.rows.slice(-2);
+  const pick = ({ key, label, total, completed, cancelled, noShow, cancellationRate, noShowRate, completionRate, revenue, averageRating, reviews, patients }) => ({
+    key, label, total, completed, cancelled, noShow, cancellationRate, noShowRate, completionRate, revenue, averageRating, reviews, patients,
+  });
+  return response(res, 200, "Clinic overview", {
+    timezone: APP_TIMEZONE,
+    today,
+    currency: months.currency,
+    thisMonth: pick(thisMonth),
+    lastMonth: pick(lastMonth),
+    months: months.rows.map(pick),
+    hours: hours.rows.map((r) => ({ key: r.key, total: r.total })),
+    weekdays: weekdays.rows.map((r) => ({ key: r.key, total: r.total })),
+    doctors30d: doctors.rows.map(pick),
+    services90d: services.rows.map(pick),
+    totals30d: doctors.totals,
+  });
+});
+
+/**
  * Today at the clinic, in clinic time: counts by stage, every appointment of the day, the next
  * seven days' bookings, and open complaints and inquiries. Rescheduled bookings are left out
  * (each was replaced by a new one).

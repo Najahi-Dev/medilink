@@ -174,7 +174,7 @@ export function DoctorForm({
                       on ? "border-2 border-primary bg-brand-soft text-primary" : "border-border-strong hover:bg-accent",
                     )}
                   >
-                    <input type="checkbox" className="sr-only" checked={on} onChange={(e) => setSpecs((x) => toggle(x, s.id, e.currentTarget.checked))} />
+                    <input type="checkbox" className="sr-only" checked={on} onChange={(e) => { const checked = e.currentTarget.checked; setSpecs((x) => toggle(x, s.id, checked)); }} />
                     {s.name}
                   </label>
                 );
@@ -228,7 +228,7 @@ export function DoctorForm({
               const Icon = type === "online" ? Video : Building2;
               return (
                 <label key={type} className={chip(types.includes(type))}>
-                  <input id={`doctor-type-${type}`} type="checkbox" className="size-5 shrink-0 accent-primary" checked={types.includes(type)} onChange={(e) => setTypes((t) => toggle(t, type, e.currentTarget.checked))} />
+                  <input id={`doctor-type-${type}`} type="checkbox" className="size-5 shrink-0 accent-primary" checked={types.includes(type)} onChange={(e) => { const checked = e.currentTarget.checked; setTypes((t) => toggle(t, type, checked)); }} />
                   <Icon className="size-5 shrink-0 text-brand" aria-hidden />
                   <span className="font-medium">{type === "online" ? "Video visit" : "In person at the clinic"}</span>
                 </label>
@@ -279,7 +279,7 @@ export function DoctorForm({
                 {services.map((s) => (
                   <li key={s.id}>
                     <label className={chip(serviceIds.includes(s.id))}>
-                      <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={serviceIds.includes(s.id)} onChange={(e) => setServiceIds((x) => toggle(x, s.id, e.currentTarget.checked))} />
+                      <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={serviceIds.includes(s.id)} onChange={(e) => { const checked = e.currentTarget.checked; setServiceIds((x) => toggle(x, s.id, checked)); }} />
                       <span className="font-medium break-words">{s.name}</span>
                     </label>
                   </li>

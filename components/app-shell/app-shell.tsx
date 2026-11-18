@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/session";
 import { apiGet } from "@/lib/backend/api";
 import type { Role } from "@/lib/types";
 import { MobileNav } from "./mobile-nav";
+import { NotificationBell } from "./notification-bell";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { RouteLoading } from "./route-loading";
 import { NavLinks } from "./nav-links";
 import { SignOutButton } from "./sign-out-button";
@@ -94,21 +95,8 @@ async function TopBarActions({ role }: { role: Role }) {
   const home = ROLE_HOME[role];
   return (
     <>
-      <Link
-        href={`${home}/notifications`}
-        className="relative flex size-12 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
-      >
-        <Bell className="size-6" aria-hidden />
-        {count > 0 && (
-          <span
-            aria-hidden
-            className="tabular absolute top-1.5 right-1.5 flex min-w-5 items-center justify-center rounded-full border-2 border-card bg-primary px-1 text-xs leading-4 font-semibold text-primary-foreground"
-          >
-            {count > 99 ? "99+" : count}
-          </span>
-        )}
-      </Link>
+      <ThemeToggle />
+      <NotificationBell initialCount={count} home={home} />
       <UserMenu
         name={user.name}
         subtitle={clinic ?? ROLE_LABEL[role]}
@@ -120,7 +108,6 @@ async function TopBarActions({ role }: { role: Role }) {
   );
 }
 
-/** Skeleton for a signed-in page while its data loads (also used by each role's loading.tsx). */
 /** Loading state for a signed-in page (each role's loading.tsx). */
 export function PageSkeleton() {
   return <RouteLoading />;

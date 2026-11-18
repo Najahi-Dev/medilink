@@ -64,6 +64,39 @@ router.patch("/clinic/reception/:userId/active", clinicAdmin, permit("staff.mana
 router.post("/clinic/staff/:userId/reset-password", clinicAdmin, permit("staff.manage"), clinicStaff2.validators.userId, validate, clinicStaff2.resetPassword);
 router.post("/clinic/staff/:userId/sign-out", clinicAdmin, permit("staff.manage"), clinicStaff2.validators.userId, validate, clinicStaff2.signOutEverywhere);
 router.delete("/clinic/closures/:date", clinicAdmin, permit("clinic.profile"), clinicHours.validators.closureDate, validate, clinicHours.removeClosure);
+// CA-5: doctor schedules (C9), in clinic time.
+const clinicSchedule = require("../controllers/clinicScheduleController");
+router.get("/clinic/schedules", clinicAdmin, clinicSchedule.validators.week, validate, clinicSchedule.week);
+router.put("/clinic/schedules/:doctorId/weekly", clinicAdmin, permit("schedules.manage"), clinicSchedule.validators.weekly, validate, clinicSchedule.saveWeekly);
+router.post("/clinic/schedules/time-off", clinicAdmin, permit("schedules.manage"), clinicSchedule.validators.timeOff, validate, clinicSchedule.addTimeOff);
+router.delete("/clinic/schedules/time-off/:id", clinicAdmin, permit("schedules.manage"), clinicSchedule.validators.timeOffId, validate, clinicSchedule.removeTimeOff);
+// CA-7: patients (C6). Deactivate / reactivate use PATCH /patients/:id/active.
+const clinicPatients = require("../controllers/clinicPatientsController");
+router.get("/clinic/patients", clinicAdmin, clinicPatients.validators.list, validate, clinicPatients.list);
+router.get("/clinic/patients/:id", clinicAdmin, clinicPatients.validators.id, validate, clinicPatients.detail);
+router.patch("/clinic/patients/:id", clinicAdmin, permit("patients.manage"), clinicPatients.validators.update, validate, clinicPatients.update);
+// CA-8: clinic settings (C14).
+const clinicSettingsController = require("../controllers/clinicSettingsController");
+router.get("/clinic/settings", clinicAdmin, clinicSettingsController.get);
+router.put("/clinic/settings/:section", clinicAdmin, permit("clinic.profile"), clinicSettingsController.validators.save, validate, clinicSettingsController.save);
+router.post("/clinic/settings/:section/reset", clinicAdmin, permit("clinic.profile"), clinicSettingsController.validators.section, validate, clinicSettingsController.reset);
+// CA-9: dashboard charts and reports (C3, C13), this clinic only.
+router.get("/clinic/overview", clinicAdmin, clinicController.overview);
+const reportsController = require("../controllers/reportsController");
+router.get("/clinic/reports", clinicAdmin, reportsController.validators, validate, reportsController.clinicReport);
+// CA-10: complaints and inquiries (C11), chat list (C12). Chat messages and announcements use /conversations/*.
+const clinicSupport = require("../controllers/clinicSupportController");
+router.get("/clinic/tickets", clinicAdmin, clinicSupport.validators.tickets, validate, clinicSupport.listTickets);
+router.get("/clinic/tickets/:id", clinicAdmin, clinicSupport.validators.id, validate, clinicSupport.ticketDetail);
+router.patch("/clinic/tickets/:id", clinicAdmin, clinicSupport.validators.update, validate, clinicSupport.updateTicket);
+router.post("/clinic/tickets/:id/messages", clinicAdmin, clinicSupport.validators.reply, validate, clinicSupport.replyTicket);
+router.get("/clinic/conversations", clinicAdmin, clinicSupport.validators.conversations, validate, clinicSupport.listConversations);
+// CA-6: appointments (C10). Changes use POST /appointments/:id/status, /cancel and /reschedule.
+const clinicAppointments = require("../controllers/clinicAppointmentsController");
+router.get("/clinic/appointments", clinicAdmin, clinicAppointments.validators.list, validate, clinicAppointments.list);
+router.get("/clinic/appointments/export", clinicAdmin, clinicAppointments.validators.list, validate, clinicAppointments.exportCsv);
+router.get("/clinic/appointments/:id", clinicAdmin, clinicAppointments.validators.id, validate, clinicAppointments.detail);
+router.get("/clinic/slots", clinicAdmin, clinicAppointments.validators.slots, validate, clinicAppointments.openSlots);
 
 router.get("/specializations", listValidators, validate, master.listSpecializations);
 router.post("/specializations", admin, permit("specializations.manage"), master.validators.specialization, validate, master.createSpecialization);
