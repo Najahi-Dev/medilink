@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/patients/{{crossClinicPatientId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{receptionistToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected HTTP 404',function(){pm.response.to.have.status(404);});
+      pm.test('Error response envelope',function(){const body=pm.response.json();pm.expect(body.success).to.eql(false);pm.expect(body).to.have.property('data');});
+    language: text/javascript
+order: 5000

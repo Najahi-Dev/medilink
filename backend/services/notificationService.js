@@ -1,0 +1,74 @@
+const { Notification } = require("../models");
+const { sendEmail } = require("./emailService");
+const { sendSms } = require("./smsService");
+
+// Notifications never decide whether a request succeeds. The in-app record is written straight
+// away; email/SMS go out in the background, and any failure is logged instead of turning an
+// already-committed booking/cancellation into an error response.
+//
+// TODO(scale): move external delivery to a durable queue (e.g. an Outbox collection + worker) so
+// messages survive a restart and failed sends are retried.
+
+const pending = new Set();
+
+/** Run a side effect without awaiting it; failures are logged, never thrown. */
+const runInBackground = (label, task) => {
+  const promise = Promise.resolve()
+    .then(task)
+    .catch((error) => console.error(`[background:${label}] failed:`, error?.message || error))
+    .finally(() => pending.delete(promise));
+  pending.add(promise);
+  return promise;
+};
+
+/** Wait for in-flight background work (graceful shutdown, tests). */
+const flushBackground = () => Promise.allSettled([...pending]);
+
+/**
+ * Notify a user. Returns the in-app notification, or null if it could not be stored.
+ * @param {object} user User document (needs _id, email, mobile, notificationPreferences)
+ * @param {{ type: string, title: string, body: string, data?: object }} message
+ * @param {{ external?: boolean }} [options] external=false keeps it in-app only (e.g. chat messages)
+ */
+const notifyUser = async (user, { type, title, body, data = {} }, { external = true } = {}) => {
+  if (!user?._id) return null;
+  let notification;
+  try {
+    notification = await Notification.create({
+      userId: user._id,
+      type,
+      title,
+      body,
+      data,
+      channels: user.notificationPreferences?.inApp !== false ? ["in_app"] : [],
+    });
+  } catch (error) {
+    console.error(`[notify:${type}] could not store notification:`, error?.message || error);
+    return null;
+  }
+
+  if (!external) return notification;
+  const wantsEmail = user.email && user.notificationPreferences?.email !== false;
+  const wantsSms = user.mobile && user.notificationPreferences?.sms !== false;
+  if (!wantsEmail && !wantsSms) return notification;
+
+  runInBackground(`notify:${type}`, async () => {
+    const delivered = [];
+    const attempts = [];
+    if (wantsEmail) attempts.push(sendEmail(user.email, title, body).then(() => delivered.push("email")));
+    if (wantsSms) attempts.push(sendSms(user.mobile, `${title}: ${body}`).then(() => delivered.push("sms")));
+    const results = await Promise.allSettled(attempts);
+    for (const result of results) {
+      if (result.status === "rejected") console.error(`[notify:${type}] delivery failed:`, result.reason?.message || result.reason);
+    }
+    if (delivered.length) {
+      await Notification.updateOne(
+        { _id: notification._id },
+        { $addToSet: { channels: { $each: delivered } }, $set: { sentAt: new Date() } },
+      );
+    }
+  });
+  return notification;
+};
+
+module.exports = { notifyUser, runInBackground, flushBackground };
