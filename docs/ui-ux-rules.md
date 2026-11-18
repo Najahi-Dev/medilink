@@ -40,6 +40,7 @@ stated reason in the PR/commit.
 | Formatting | Locale/currency helpers | `lib/format.ts` (`LOCALE`, `CURRENCY`, `formatMinutes`, `formatMoney`…) |
 | Current time on client | `useNow()` | `lib/use-now.ts` |
 | Fonts | `next/font/google` | `app/layout.tsx` |
+| Logo | `<Logo />` (symbol + wordmark) / `<LogoMark />` (symbol only); colours from `logo-mark` / `logo-text` tokens. **NEVER** redraw it or use an icon in its place | `components/brand/logo.tsx` (source art: `MediLink_logo/`) |
 
 **Next.js 16 note:** this is not the Next.js in most training data. Read `node_modules/next/dist/docs/`
 before using an unfamiliar API. Cache Components are enabled (see §12).
@@ -242,6 +243,7 @@ Avatar 64 px (`rounded-xl`) with availability dot (+ `sr-only` text) → name + 
 - Always offer a path for urgent needs where symptoms are discussed (e.g. "Emergency? Call [local number]"). Never present symptom guidance as a diagnosis.
 - Dates/times/currency go through `lib/format.ts` — **NEVER** hand-format or hardcode `AM/PM`, `MM/DD`, or `$`.
 - Use sentence case for headings and buttons.
+- No em dashes (`—`) in any text people see: tab titles (`Page name - MediLink`), copy, error messages or empty table cells (`-`). Use a plain hyphen or rewrite the sentence.
 
 ---
 

@@ -13,9 +13,11 @@ const { sendEmail } = require("../services/emailService");
 const { sendSms } = require("../services/smsService");
 const { issueSession, rotateSession } = require("../services/tokenService");
 const { runInBackground } = require("../services/notificationService");
+const settings = require("../services/settingsService");
+const { maintenanceError } = require("../middleware/maintenance");
 
 const staffRoles = ["doctor", "receptionist", "clinic_admin"];
-const otpExpiry = () => new Date(Date.now() + (Number(process.env.OTP_EXPIRES_MINUTES) || 5) * 60_000);
+const otpExpiry = () => new Date(Date.now() + settings.get("security.otpExpiryMinutes") * 60_000);
 const makeOtp = () => String(crypto.randomInt(100000, 1000000));
 const challengeFor = async (user, purpose, { rememberMe = false } = {}) => {
   const jti = crypto.randomUUID();
@@ -85,8 +87,8 @@ const verifyLoginAllowed = (user) => {
 const failedLogin = async (req, user, entity = "User") => {
   if (user) {
     user.failedLoginAttempts += 1;
-    if (user.failedLoginAttempts >= 5) {
-      user.lockUntil = new Date(Date.now() + 15 * 60_000);
+    if (user.failedLoginAttempts >= settings.get("security.maxFailedLogins")) {
+      user.lockUntil = new Date(Date.now() + settings.get("security.lockoutMinutes") * 60_000);
       user.failedLoginAttempts = 0;
     }
     await user.save();
@@ -100,7 +102,7 @@ const failedLogin = async (req, user, entity = "User") => {
   });
 };
 const sendOtp = async (user, purpose, channel = "email", destination) => {
-  const cooldown = Number(process.env.OTP_RESEND_COOLDOWN_SECONDS) || 60;
+  const cooldown = settings.get("security.otpResendCooldownSeconds");
   if (user.otpLastSentAt && Date.now() - user.otpLastSentAt.getTime() < cooldown * 1000) {
     throw new AppError("Please wait before requesting another code", 429);
   }
@@ -123,7 +125,7 @@ const checkOtp = async (user, code, purpose, req) => {
   }
   // Too many wrong codes invalidates the code (the user asks for a new one). It never locks the
   // account: otherwise anyone who knows a Patient ID could lock that patient out.
-  if (user.otpAttempts >= (Number(process.env.OTP_MAX_ATTEMPTS) || 5)) {
+  if (user.otpAttempts >= settings.get("security.otpMaxAttempts")) {
     user.otpHash = undefined;
     user.otpExpiresAt = undefined;
     await user.save();
@@ -133,7 +135,7 @@ const checkOtp = async (user, code, purpose, req) => {
   const valid = await bcrypt.compare(code, user.otpHash);
   if (!valid) {
     user.otpAttempts += 1;
-    const exhausted = user.otpAttempts >= (Number(process.env.OTP_MAX_ATTEMPTS) || 5);
+    const exhausted = user.otpAttempts >= settings.get("security.otpMaxAttempts");
     if (exhausted) {
       user.otpHash = undefined;
       user.otpExpiresAt = undefined;
@@ -242,7 +244,7 @@ exports.resendPatientId = asyncHandler(async (req, res) => {
     await writeAudit(req, { action: "patient.patient_id.resend_failed", entity: "User", flagged: true });
     return response(res, 200, "If the information matches, a verification code will be sent.", null);
   }
-  const cooldown = Number(process.env.PATIENT_ID_RESEND_COOLDOWN_SECONDS) || 300;
+  const cooldown = settings.get("security.patientIdResendCooldownSeconds");
   if (user.otpLastSentAt && Date.now() - user.otpLastSentAt.getTime() < cooldown * 1000) {
     throw new AppError("Please wait before requesting another code", 429);
   }
@@ -344,7 +346,7 @@ exports.completePatientProfile = asyncHandler(async (req, res) => {
  * re-sent at most once per PATIENT_ID_RESEND_COOLDOWN_SECONDS.
  */
 exports.resendIssuedPatientId = asyncHandler(async (req, res) => {
-  const cooldown = Number(process.env.PATIENT_ID_RESEND_COOLDOWN_SECONDS) || 300;
+  const cooldown = settings.get("security.patientIdResendCooldownSeconds");
   const user = await User.findOne({ role: "patient", patientId: req.body.patientId, isActive: true });
   if (user) {
     const since = user.patientIdLastSentAt ? (Date.now() - user.patientIdLastSentAt.getTime()) / 1000 : Infinity;
@@ -366,10 +368,17 @@ exports.staffLogin = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: req.body.email.toLowerCase(), role: { $in: [...staffRoles, "super_admin"] } })
     .select("+passwordHash +mfaSecret +backupCodeHashes");
   const valid = user?.passwordHash && await bcrypt.compare(req.body.password, user.passwordHash);
-  if (!user || !valid || !user.isActive || (user.lockUntil && user.lockUntil > new Date())) {
+  if (!user || !valid || (user.lockUntil && user.lockUntil > new Date())) {
     await failedLogin(req, user);
     throw new AppError("Invalid credentials", 401);
   }
+  // Only after a correct password, so the message never reveals which emails have accounts.
+  if (!user.isActive) {
+    await writeAudit(req, { action: "auth.login.inactive", entity: "User", entityId: user._id, flagged: true });
+    throw new AppError("This account has been deactivated", 403, "ACCOUNT_INACTIVE");
+  }
+  // Maintenance mode: only super admins may sign in (checked after the password, like above).
+  if (user.role !== "super_admin" && settings.get("maintenance.enabled")) throw maintenanceError();
   user.failedLoginAttempts = 0;
   user.lockUntil = undefined;
   await user.save();

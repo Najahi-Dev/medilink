@@ -37,6 +37,8 @@ const FRIENDLY: Record<string, string> = {
   "Invalid credentials": "That email and password don't match. Check them and try again.",
   "Account temporarily locked": "Too many unsuccessful attempts. Please wait 15 minutes and try again.",
   "Account is inactive": "This account is no longer active. Please contact your clinic.",
+  "This account has been deactivated":
+    "This account has been deactivated, so you can't sign in. Ask your clinic administrator or MediLink support to reactivate it.",
   "Invalid or expired verification code": "That code isn't right or has expired. Check it, or send a new code.",
   "Invalid MFA code": "That code isn't right. Use the latest code from your authenticator app.",
   "Current password is incorrect": "Your current password isn't right. Check it and try again.",

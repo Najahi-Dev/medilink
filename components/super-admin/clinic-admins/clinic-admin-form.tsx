@@ -37,7 +37,7 @@ export function ClinicAdminForm({ clinics, onDone }: { clinics: ClinicRef[]; onD
 
   const validate = (): Partial<Record<Field, string>> => ({
     ...(name.trim().length < 2 && { name: "Enter their full name." }),
-    ...(!isValidEmail(email) && { email: "Enter their work email — they sign in with it." }),
+    ...(!isValidEmail(email) && { email: "Enter their work email - they sign in with it." }),
     ...(!isValidMobile(mobile) && { mobile: "Enter their phone number, e.g. 077 123 4567." }),
     ...(nic.trim() && !isValidNic(nic) && { nic: "Enter a valid NIC (9 digits with V or X, or 12 digits), or leave it empty." }),
     ...(!clinicId && { clinic: "Choose the clinic they will manage." }),

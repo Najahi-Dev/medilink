@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RecoverIdForm } from "@/components/auth/recover-id-form";
 
-export const metadata: Metadata = { title: "Recover Patient ID — MediLink" };
+export const metadata: Metadata = { title: "Recover Patient ID - MediLink" };
 
 export default function RecoverIdPage() {
   return (

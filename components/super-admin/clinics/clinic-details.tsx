@@ -74,7 +74,7 @@ export function ClinicDetails({ clinic }: { clinic: ClinicSummary }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">Not set yet — the clinic is treated as open every day. Edit the clinic to add hours.</p>
+          <p className="text-sm text-muted-foreground">Not set yet - the clinic is treated as open every day. Edit the clinic to add hours.</p>
         )}
       </section>
 

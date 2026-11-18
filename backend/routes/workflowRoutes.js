@@ -1,4 +1,5 @@
 const express = require("express");
+const { permit } = require("../middleware/permissions");
 const { param, body } = require("express-validator");
 const { query } = require("express-validator");
 const workflow = require("../controllers/workflowController");
@@ -15,13 +16,13 @@ const scopedClinicRoles = (req, res, next) => ["doctor", "clinic_admin", "recept
   ? clinicScope(req, res, next)
   : next();
 
-router.post("/consultations", [...protectedRoute, authorize("doctor")], workflow.validators.consultation, validate, workflow.saveConsultation);
-router.get("/consultations/mine", [...protectedRoute, authorize("patient")], listValidators, validate, workflow.patientRecords);
+router.post("/consultations", [...protectedRoute, authorize("doctor")], permit("consultations.write"), workflow.validators.consultation, validate, workflow.saveConsultation);
+router.get("/consultations/mine", [...protectedRoute, authorize("patient")], permit("records.read"), listValidators, validate, workflow.patientRecords);
 router.post("/reviews", [...protectedRoute, authorize("patient")], workflow.validators.review, validate, workflow.createReview);
-router.post("/payments", [...protectedRoute, authorize("patient", "receptionist", "clinic_admin"), scopedClinicRoles], workflow.validators.payment, validate, workflow.recordPayment);
+router.post("/payments", [...protectedRoute, authorize("patient", "receptionist", "clinic_admin"), scopedClinicRoles], permit("payments.record"), workflow.validators.payment, validate, workflow.recordPayment);
 router.post("/payments/gateway/callback", workflow.validators.gatewayCallback, validate, workflow.gatewayCallback);
 // PayHere: start checkout for the patient's own appointment, and PayHere's signed server-to-server notify.
-router.post("/payments/payhere/checkout", [...protectedRoute, authorize("patient")], body("appointmentId").isMongoId(), validate, workflow.payhereCheckout);
+router.post("/payments/payhere/checkout", [...protectedRoute, authorize("patient")], permit("payments.record"), body("appointmentId").isMongoId(), validate, workflow.payhereCheckout);
 router.post("/payments/payhere/notify", workflow.payhereNotify);
 
 const ticketAccess = [...protectedRoute, authorize("patient", "doctor", "receptionist", "clinic_admin", "super_admin"), scopedClinicRoles];
@@ -48,6 +49,11 @@ router.get("/notifications/unread-count", protectedRoute, workflow.unreadCounts)
 router.patch("/notifications/read-all", protectedRoute, workflow.markAllNotificationsRead);
 router.patch("/notifications/:id/read", protectedRoute, param("id").isMongoId(), validate, workflow.markNotificationRead);
 
+const settingsController = require("../controllers/settingsController");
+router.get("/settings/public", settingsController.publicSettings);
+router.get("/settings/system", superAdmin, permit("system.settings"), settingsController.getSystem);
+router.put("/settings/system/:tab", superAdmin, permit("system.settings"), settingsController.validators.save, validate, settingsController.saveTab);
+router.post("/settings/system/:tab/reset", superAdmin, permit("system.settings"), settingsController.validators.tab, validate, settingsController.resetTab);
 router.get("/settings", [...protectedRoute, authorize("super_admin", "clinic_admin")], query("clinicId").optional().isMongoId(), validate, (req, res, next) => {
   if (req.user.role === "clinic_admin") return clinicScope(req, res, next);
   return next();
@@ -57,7 +63,11 @@ router.put("/settings", [...protectedRoute, authorize("super_admin", "clinic_adm
   return next();
 }, workflow.validators.setting, validate, workflow.updateSetting);
 
+const audit = require("../controllers/auditController");
 const auditQuery = [
+  query("area").optional().matches(/^[a-z_]+$/),
+  query("role").optional().isIn(["patient", "doctor", "receptionist", "clinic_admin", "super_admin", "anonymous"]),
+  query("result").optional().isIn(["success", "failure"]),
   query("action").optional().isString().isLength({ max: 120 }),
   query("entity").optional().isString().isLength({ max: 100 }),
   query("actorId").optional().isMongoId(),
@@ -67,17 +77,20 @@ const auditQuery = [
   query("startDate").optional().isISO8601(),
   query("endDate").optional().isISO8601(),
 ];
-router.get("/audit-logs", superAdmin, listValidators, auditQuery, validate, workflow.auditLogs);
-router.get("/audit-logs/export", superAdmin, auditQuery, validate, workflow.exportAudit);
+router.get("/audit-logs", superAdmin, permit("system.reports"), listValidators, auditQuery, validate, audit.list);
+router.get("/audit-logs/export", superAdmin, permit("system.reports"), auditQuery, validate, audit.exportCsv);
 router.get("/reports/doctor-dashboard", [...protectedRoute, authorize("doctor")], workflow.doctorDashboard);
-router.get("/reports/reception-daily", clinicStaff, query("date").optional().matches(/^\d{4}-\d{2}-\d{2}$/), validate, workflow.receptionStats);
-router.get("/reports/reception-daily/export", clinicStaff, query("date").optional().matches(/^\d{4}-\d{2}-\d{2}$/), validate, workflow.receptionExport);
+router.get("/reports/reception-daily", clinicStaff, permit("reports.reception"), query("date").optional().matches(/^\d{4}-\d{2}-\d{2}$/), validate, workflow.receptionStats);
+router.get("/reports/reception-daily/export", clinicStaff, permit("reports.reception"), query("date").optional().matches(/^\d{4}-\d{2}-\d{2}$/), validate, workflow.receptionExport);
 router.get("/reports/clinic", [...protectedRoute, authorize("clinic_admin", "super_admin")], (req, res, next) => {
   if (req.user.role === "clinic_admin") return clinicScope(req, res, next);
   return next();
 }, query("startDate").optional().isISO8601(), query("endDate").optional().isISO8601(), query("clinicId").optional().isMongoId(), query("format").optional().isIn(["json", "csv"]), validate, workflow.clinicReport);
-router.get("/reports/system", superAdmin, workflow.systemDashboard);
-router.get("/reports/system/export", superAdmin, (req, res, next) => {
+const reports = require("../controllers/reportsController");
+router.get("/reports/cross-clinic", superAdmin, permit("system.reports"), reports.validators, validate, reports.crossClinic);
+router.get("/reports/overview", superAdmin, permit("system.reports"), require("../controllers/overviewController").overview);
+router.get("/reports/system", superAdmin, permit("system.reports"), workflow.systemDashboard);
+router.get("/reports/system/export", superAdmin, permit("system.reports"), (req, res, next) => {
   req.query.format = "csv";
   next();
 }, workflow.systemDashboard);

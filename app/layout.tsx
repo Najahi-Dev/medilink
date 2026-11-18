@@ -20,7 +20,7 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MediLink — Book a clinic appointment",
+  title: "MediLink - Book a clinic appointment",
   description: "Find a doctor and book an in-clinic or video appointment in minutes.",
 };
 

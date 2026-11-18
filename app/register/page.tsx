@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegisterForm } from "@/components/auth/register-form";
 
-export const metadata: Metadata = { title: "Register — MediLink" };
+export const metadata: Metadata = { title: "Register - MediLink" };
 
 export default function RegisterPage() {
   return (

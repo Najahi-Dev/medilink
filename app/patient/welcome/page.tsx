@@ -4,9 +4,12 @@ import { PageHeader } from "@/components/page-parts";
 import { getAccessToken, requireRole } from "@/lib/auth/session";
 import { backendFetch } from "@/lib/backend/server";
 
-export const metadata: Metadata = { title: "Complete your profile — MediLink" };
+export const metadata: Metadata = { title: "Complete your profile - MediLink" };
 
 // Complete profile (P3). Shown once after the first sign-in; can be skipped.
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
+
 export default async function WelcomePage() {
   const user = await requireRole("patient");
   const token = (await getAccessToken()) ?? undefined;

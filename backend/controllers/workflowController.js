@@ -28,6 +28,8 @@ const { writeAudit } = require("../services/auditService");
 const { notifyUser } = require("../services/notificationService");
 const { bookAppointment, cancelAppointment, rescheduleAppointment } = require("../services/bookingService");
 const { checkoutFields, verifyNotification, paymentStatusFor, formatAmount } = require("../services/payhereService");
+const settings = require("../services/settingsService");
+const { BY_KEY: SYSTEM_SETTINGS } = require("../config/systemSettings");
 
 const clinicFilter = (req) => (req.clinicId ? { clinicId: req.clinicId } : {});
 const csv = (records) => {
@@ -162,6 +164,7 @@ exports.gatewayCallback = asyncHandler(async (req, res) => {
 
 /** Start an online payment for the patient's own appointment; returns the PayHere form fields. */
 exports.payhereCheckout = asyncHandler(async (req, res) => {
+  if (!settings.get("payments.onlineEnabled")) throw new AppError("Online payments are switched off. Please pay at the clinic.", 503, "PAYMENTS_DISABLED");
   const appointment = await Appointment.findOne({ _id: req.body.appointmentId, patientId: req.user._id })
     .populate("serviceId", "name price")
     .populate("clinicId", "name address");
@@ -481,6 +484,8 @@ exports.getSettings = asyncHandler(async (req, res) => {
 exports.updateSetting = asyncHandler(async (req, res) => {
   const clinicId = req.user.role === "clinic_admin" ? req.clinicId : req.body.clinicId || null;
   if (req.user.role === "clinic_admin" && req.body.isSecret) throw new AppError("Clinic admins cannot set secrets", 403);
+  // System-wide catalog settings are validated and saved a whole tab at a time (PUT /settings/system/:tab).
+  if (!clinicId && SYSTEM_SETTINGS.has(req.body.key)) throw new AppError("Change this on the system settings screen", 422, "USE_SYSTEM_SETTINGS");
   const filter = { key: req.body.key, clinicId };
   const before = await Setting.findOne(filter);
   const setting = await Setting.findOneAndUpdate(filter, {
@@ -488,41 +493,6 @@ exports.updateSetting = asyncHandler(async (req, res) => {
   }, { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true });
   await writeAudit(req, { action: "settings.changed", entity: "Setting", entityId: setting._id, before, after: { key: setting.key, value: setting.isSecret ? "[REDACTED]" : setting.value }, clinicId, flagged: true });
   return response(res, 200, "Setting saved", { ...setting.toObject(), value: setting.isSecret ? "********" : setting.value });
-});
-
-exports.auditLogs = asyncHandler(async (req, res) => {
-  const { page, limit, skip, sort } = pagination(req.query);
-  const filter = {};
-  if (req.query.action) filter.action = req.query.action;
-  if (req.query.entity) filter.entity = req.query.entity;
-  if (req.query.actorId) filter.actorId = req.query.actorId;
-  if (req.query.clinicId) filter.clinicId = req.query.clinicId;
-  if (req.query.flagged === "true") filter.flagged = true;
-  if (req.query.startDate || req.query.endDate) {
-    filter.createdAt = {};
-    if (req.query.startDate) filter.createdAt.$gte = new Date(req.query.startDate);
-    if (req.query.endDate) filter.createdAt.$lte = new Date(req.query.endDate);
-  }
-  if (req.query.offHours === "true") filter.$expr = { $or: [{ $lt: [{ $hour: "$createdAt" }, 7] }, { $gte: [{ $hour: "$createdAt" }, 19] }] };
-  const [items, total] = await Promise.all([
-    AuditLog.find(filter).sort(sort).skip(skip).limit(limit).lean(),
-    AuditLog.countDocuments(filter),
-  ]);
-  return response(res, 200, "Audit logs retrieved", { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
-});
-
-exports.exportAudit = asyncHandler(async (req, res) => {
-  const filter = {};
-  if (req.query.startDate) filter.createdAt = { $gte: new Date(req.query.startDate) };
-  if (req.query.endDate) filter.createdAt = { ...(filter.createdAt || {}), $lte: new Date(req.query.endDate) };
-  if (req.query.action) filter.action = req.query.action;
-  if (req.query.entity) filter.entity = req.query.entity;
-  if (req.query.actorId) filter.actorId = req.query.actorId;
-  if (req.query.clinicId) filter.clinicId = req.query.clinicId;
-  if (req.query.flagged === "true") filter.flagged = true;
-  if (req.query.offHours === "true") filter.$expr = { $or: [{ $lt: [{ $hour: "$createdAt" }, 7] }, { $gte: [{ $hour: "$createdAt" }, 19] }] };
-  const rows = await AuditLog.find(filter).sort({ createdAt: -1 }).limit(10_000).lean();
-  return sendCsv(res, "medilink-audit.csv", rows);
 });
 
 exports.doctorDashboard = asyncHandler(async (req, res) => {

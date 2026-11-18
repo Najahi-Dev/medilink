@@ -12,7 +12,7 @@ import { apiGet } from "@/lib/backend/api";
 import { formatDateTime } from "@/lib/format";
 import { describeDevice } from "@/lib/user-agent";
 
-export const metadata: Metadata = { title: "Profile & security — MediLink" };
+export const metadata: Metadata = { title: "Profile & security - MediLink" };
 
 type Me = {
   name: string;
@@ -47,6 +47,9 @@ function Panel({ id, icon: Icon, title, children }: { id: string; icon: typeof U
 }
 
 // Profile & security (S9).
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
+
 export default async function SuperAdminProfilePage() {
   const user = await requireRole("super_admin");
   const [me, sessions] = await Promise.all([apiGet<Me>("auth/me"), apiGet<Session[]>("auth/sessions")]);

@@ -53,9 +53,10 @@ export function StatTile({
   hint,
 }: {
   label: string;
-  value: number;
+  /** A count (formatted here) or text that is already formatted, e.g. "12.5%". */
+  value: number | string;
   icon: LucideIcon;
-  hint?: string;
+  hint?: React.ReactNode;
 }) {
   return (
     <div className="rounded-xl border bg-card p-4">
@@ -63,8 +64,8 @@ export function StatTile({
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
         <Icon className="size-5 text-brand" aria-hidden />
       </div>
-      <p className="tabular mt-2 text-3xl font-bold tracking-[-0.02em]">{formatCount(value)}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      <p className="tabular mt-2 text-3xl font-bold tracking-[-0.02em]">{typeof value === "number" ? formatCount(value) : value}</p>
+      {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
 }

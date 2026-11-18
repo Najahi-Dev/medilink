@@ -551,6 +551,90 @@ exports.listClinicAdmins = asyncHandler(async (req, res) => {
   });
 });
 
+const USER_ROLES = ["patient", "doctor", "receptionist", "clinic_admin", "super_admin"];
+
+/** The clinic a user belongs to: staff through their active (else latest) membership, patients through clinicIds. */
+async function clinicsFor(users) {
+  const ids = users.map((u) => u._id);
+  const [memberships, patientClinics] = await Promise.all([
+    ClinicStaff.find({ userId: { $in: ids } }).sort({ isActive: -1, updatedAt: -1 }).populate("clinicId", "name code isActive").lean(),
+    Clinic.find({ _id: { $in: users.flatMap((u) => u.clinicIds || []) } }).select("name code isActive").lean(),
+  ]);
+  const byId = new Map(patientClinics.map((c) => [String(c._id), c]));
+  const result = new Map();
+  for (const m of memberships) {
+    const key = String(m.userId);
+    if (!result.has(key) && m.clinicId) result.set(key, { id: m.clinicId._id, name: m.clinicId.name, code: m.clinicId.code, isActive: m.clinicId.isActive });
+  }
+  for (const user of users) {
+    const first = (user.clinicIds || []).map((id) => byId.get(String(id))).find(Boolean);
+    if (!result.has(String(user._id)) && first) result.set(String(user._id), { id: first._id, name: first.name, code: first.code, isActive: first.isActive });
+  }
+  return result;
+}
+
+/**
+ * Every account (screen S5): search, role / status / clinic filters, sorting, paging. Each row has
+ * its clinic and last sign-in. Also returns the active clinics for the filter and role pickers.
+ */
+exports.listUsers = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = pagination(req.query);
+  const filter = {};
+  if (USER_ROLES.includes(req.query.role)) filter.role = req.query.role;
+  if (req.query.status === "active" || req.query.isActive === "true") filter.isActive = true;
+  if (req.query.status === "inactive" || req.query.isActive === "false") filter.isActive = false;
+  if (req.query.clinicId) {
+    const staffIds = await ClinicStaff.distinct("userId", { clinicId: req.query.clinicId });
+    filter.$and = [{ $or: [{ _id: { $in: staffIds } }, { clinicIds: req.query.clinicId }] }];
+  }
+  if (req.query.search) {
+    const pattern = { $regex: escapeRegex(req.query.search), $options: "i" };
+    (filter.$and ||= []).push({ $or: [{ name: pattern }, { email: pattern }, { mobile: pattern }, { patientId: pattern }, { nic: pattern }] });
+  }
+  const sortField = ["name", "email", "role", "lastLoginAt", "createdAt"].includes(req.query.sortBy) ? req.query.sortBy : "name";
+  const sort = { [sortField]: req.query.sortOrder === "desc" ? -1 : 1, _id: 1 };
+
+  const [users, total, clinics] = await Promise.all([
+    User.find(filter).sort(sort).collation({ locale: "en", strength: 2 }).skip(skip).limit(limit)
+      .select("name email mobile patientId role isActive mustChangePassword mfaEnabled lastLoginAt clinicIds createdAt").lean(),
+    User.countDocuments(filter),
+    Clinic.find({ isActive: true }).select("name code").sort({ name: 1 }).lean(),
+  ]);
+  const clinicOf = await clinicsFor(users);
+  return response(res, 200, "Users retrieved", {
+    items: users.map(({ clinicIds, ...user }) => ({ ...user, id: user._id, clinic: clinicOf.get(String(user._id)) || null })),
+    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    filters: { clinics: clinics.map((clinic) => ({ id: clinic._id, name: clinic.name, code: clinic.code })) },
+  });
+});
+
+/** One account for the S5 detail panel: profile, clinic memberships, open sessions and, for doctors, future bookings. */
+exports.getUserDetail = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id)
+    .select("name email mobile nic dateOfBirth patientId role isActive isProfileComplete mustChangePassword mfaEnabled lastLoginAt clinicIds createdAt updatedAt")
+    .lean();
+  if (!user) throw new AppError("User not found", 404);
+  const [memberships, activeSessions, doctor, patientClinics] = await Promise.all([
+    ClinicStaff.find({ userId: user._id }).sort({ isActive: -1, updatedAt: -1 }).populate("clinicId", "name code isActive").lean(),
+    LoginSession.countDocuments({ userId: user._id, revokedAt: null, expiresAt: { $gt: new Date() } }),
+    Doctor.findOne({ userId: user._id }).select("isActive clinicId").lean(),
+    user.role === "patient" ? Clinic.find({ _id: { $in: user.clinicIds || [] } }).select("name code isActive").lean() : [],
+  ]);
+  const upcomingAppointments = doctor
+    ? await Appointment.countDocuments({ doctorId: doctor._id, startsAt: { $gt: new Date() }, status: { $in: ["pending", "confirmed", "arrived", "in_progress"] } })
+    : 0;
+  const { clinicIds, ...rest } = user;
+  return response(res, 200, "User retrieved", {
+    ...rest,
+    id: user._id,
+    activeSessions,
+    clinics: user.role === "patient"
+      ? patientClinics.map((c) => ({ id: c._id, name: c.name, code: c.code, isActive: c.isActive, role: "patient", membershipActive: true }))
+      : memberships.filter((m) => m.clinicId).map((m) => ({ id: m.clinicId._id, name: m.clinicId.name, code: m.clinicId.code, isActive: m.clinicId.isActive, role: m.role, membershipActive: m.isActive })),
+    doctor: doctor ? { id: doctor._id, isActive: doctor.isActive, upcomingAppointments } : null,
+  });
+});
+
 /** Move a clinic admin to another clinic (S4 "Reassign clinic"). Their sessions end so the new scope applies. */
 exports.reassignClinicAdmin = asyncHandler(async (req, res) => {
   const user = await User.findOne({ _id: req.params.id, role: "clinic_admin" });
@@ -604,19 +688,24 @@ exports.updatePatient = asyncHandler(async (req, res) => {
 exports.changeRole = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id).select("+passwordHash");
   if (!user) throw new AppError("User not found", 404);
-  if (user.role === "super_admin" || req.body.role === "super_admin") throw new AppError("Super admin role cannot be changed through this endpoint", 403);
+  if (user.role === "super_admin" || req.body.role === "super_admin") throw new AppError("Super admin role cannot be changed through this endpoint", 403, "PROTECTED_ACCOUNT");
+  if (!user.isActive) throw new AppError("Reactivate this account before changing its role", 422, "ACCOUNT_INACTIVE");
   const before = publicUser(user);
   const previousRole = user.role;
   let doctor;
   if (req.body.role === "doctor") {
     doctor = await Doctor.findOne({ userId: user._id });
-    if (!doctor) throw new AppError("Create a doctor profile through the doctor endpoint before assigning the doctor role", 422);
+    if (!doctor) throw new AppError("This person has no doctor profile yet. Add them as a doctor from the clinic first.", 422, "DOCTOR_PROFILE_REQUIRED");
     if (req.body.clinicId && String(req.body.clinicId) !== String(doctor.clinicId)) throw new AppError("clinicId does not match the doctor profile", 422);
     req.body.clinicId = doctor.clinicId;
   }
   if (["doctor", "receptionist", "clinic_admin"].includes(req.body.role)) {
-    if (!req.body.clinicId) throw new AppError("clinicId is required for clinic staff roles", 422);
-    if (!(await Clinic.exists({ _id: req.body.clinicId, isActive: true }))) throw new AppError("Active clinic not found", 404);
+    if (!req.body.clinicId) throw new AppError("Choose the clinic for this role", 422, "CLINIC_REQUIRED");
+    const current = await ClinicStaff.findOne({ userId: user._id, isActive: true }).select("clinicId").lean();
+    if (previousRole === req.body.role && current && String(current.clinicId) === String(req.body.clinicId)) {
+      throw new AppError("They already have this role at this clinic", 422, "SAME_ROLE");
+    }
+    if (!(await Clinic.exists({ _id: req.body.clinicId, isActive: true }))) throw new AppError("Choose an active clinic", 422, "CLINIC_INACTIVE");
     await ClinicStaff.updateMany({ userId: user._id }, { $set: { isActive: false } });
     await ClinicStaff.findOneAndUpdate(
       { userId: user._id, clinicId: req.body.clinicId },
@@ -645,7 +734,7 @@ exports.changeRole = asyncHandler(async (req, res) => {
   if (temporaryPassword && user.email) {
     await sendEmail(user.email, "MediLink role changed", `Your temporary password is ${temporaryPassword}. Change it at first sign-in.`);
   }
-  return response(res, 200, "Role updated and sessions revoked", publicUser(user));
+  return response(res, 200, "Role updated and sessions revoked", { user: publicUser(user), email: user.email, ...(temporaryPassword ? devOnly(temporaryPassword) : {}) });
 });
 
 exports.resetUserPassword = asyncHandler(async (req, res) => {

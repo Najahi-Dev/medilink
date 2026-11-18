@@ -7,7 +7,6 @@ import {
   CalendarPlus,
   ClipboardCheck,
   Clock,
-  HeartPulse,
   IdCard,
   KeyRound,
   MessageSquareText,
@@ -20,6 +19,7 @@ import { cn } from "cn";
 import { buttonVariants } from "@/components/ui/button";
 import { SiteHeader } from "@/components/site-header";
 import { BookingPreview } from "@/components/landing/booking-preview";
+import { Logo } from "@/components/brand/logo";
 import { doctor } from "@/lib/clinic-data";
 
 // Public landing page. Server Component: no client JS beyond the shared header. Entrance motion is
@@ -278,10 +278,7 @@ export default function Home() {
 
       <footer className="border-t bg-card">
         <div className={cn(WRAP, "flex flex-col gap-6 py-8 sm:flex-row sm:items-center sm:justify-between")}>
-          <p className="flex items-center gap-2 font-heading text-lg font-bold">
-            <HeartPulse className="size-6 text-primary" aria-hidden />
-            MediLink
-          </p>
+          <Logo className="h-7" />
           <nav aria-label="Footer">
             <ul className="flex flex-wrap gap-x-2 gap-y-1">
               {[

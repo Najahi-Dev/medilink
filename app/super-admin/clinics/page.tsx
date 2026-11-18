@@ -16,13 +16,16 @@ import { apiGet, listQuery, type Paginated } from "@/lib/backend/api";
 import { formatCount } from "@/lib/format";
 import { hrefWith, param, sortFrom, type SearchParams } from "@/lib/url-state";
 
-export const metadata: Metadata = { title: "Clinics — MediLink" };
+export const metadata: Metadata = { title: "Clinics - MediLink" };
 
 const PATH = "/super-admin/clinics";
 type SummaryResponse = Paginated<ClinicSummary> & { filters: { cities: string[] } };
 
 // Clinics / branches (S3): list with search, status and city filters, sorting and paging; add,
 // edit, view, deactivate (type the name to confirm) and reactivate.
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
+
 export default async function ClinicsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRole("super_admin");
   const params = await searchParams;
@@ -92,7 +95,7 @@ export default async function ClinicsPage({ searchParams }: { searchParams: Prom
                 ),
               },
               { key: "code", header: "Code", sortKey: "code", cell: (clinic) => <span className="font-mono">{clinic.code}</span> },
-              { key: "city", header: "City", sortKey: "city", cell: (clinic) => clinic.city || <span className="text-muted-foreground">—</span> },
+              { key: "city", header: "City", sortKey: "city", cell: (clinic) => clinic.city || <span className="text-muted-foreground">-</span> },
               {
                 key: "admin",
                 header: "Clinic admin",

@@ -97,7 +97,7 @@ export function TokenValue({ name }: { name: string }) {
       // key remounts on mode change so the ref callback re-reads after the class flips.
       key={mode}
       ref={(el) => {
-        if (el) el.textContent = readVar(el, name) || "—";
+        if (el) el.textContent = readVar(el, name) || "-";
       }}
       className="font-mono text-xs text-muted-foreground uppercase"
     />

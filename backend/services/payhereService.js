@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const AppError = require("../utils/AppError");
+const settings = require("./settingsService");
 
 // PayHere Checkout API (https://support.payhere.lk/api-&-mobile-sdk/checkout-api).
 //
@@ -12,20 +13,21 @@ const AppError = require("../utils/AppError");
 const md5Upper = (value) => crypto.createHash("md5").update(value).digest("hex").toUpperCase();
 
 const config = () => {
-  const merchantId = process.env.PAYHERE_MERCHANT_ID;
-  const merchantSecret = process.env.PAYHERE_MERCHANT_SECRET;
+  // System settings (S8 Payments), falling back to .env.
+  const merchantId = settings.get("payments.payhereMerchantId");
+  const merchantSecret = settings.get("payments.payhereMerchantSecret");
   if (!merchantId || !merchantSecret) {
     throw new AppError("Online payments are not configured", 503, "PAYMENTS_NOT_CONFIGURED");
   }
-  const live = process.env.PAYHERE_MODE === "live";
+  const live = settings.get("payments.payhereMode") === "live";
   return {
     merchantId,
     merchantSecret,
     checkoutUrl: live ? "https://www.payhere.lk/pay/checkout" : "https://sandbox.payhere.lk/pay/checkout",
-    returnUrl: process.env.PAYHERE_RETURN_URL,
-    cancelUrl: process.env.PAYHERE_CANCEL_URL,
-    notifyUrl: process.env.PAYHERE_NOTIFY_URL,
-    defaultCity: process.env.PAYHERE_DEFAULT_CITY || "Colombo",
+    returnUrl: settings.get("payments.payhereReturnUrl"),
+    cancelUrl: settings.get("payments.payhereCancelUrl"),
+    notifyUrl: settings.get("payments.payhereNotifyUrl"),
+    defaultCity: settings.get("payments.payhereDefaultCity") || "Colombo",
   };
 };
 

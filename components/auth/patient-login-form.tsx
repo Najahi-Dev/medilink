@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { WelcomeScreen } from "@/components/brand/welcome-screen";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleCheck, Mail, MessageSquareText, ShieldCheck, UserRound } from "lucide-react";
 import { cn } from "cn";
@@ -40,6 +41,7 @@ export function PatientLoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [sentAt, setSentAt] = useState<number | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const resendIn = useCountdown(sentAt, RESEND_SECONDS);
 
   const idRef = useRef<HTMLInputElement>(null);
@@ -90,6 +92,7 @@ export function PatientLoginForm() {
         method: "POST",
         json: { patientId: patientId.replace(/\D/g, ""), otp: code, rememberMe: remember, next },
       });
+      setLeaving(true);
       router.replace(result.redirectTo);
       router.refresh();
     } catch (err) {
@@ -105,6 +108,8 @@ export function PatientLoginForm() {
   }
 
   const errorId = "patient-login-message";
+
+  if (leaving) return <WelcomeScreen overlay />;
 
   if (step === "code") {
     return (

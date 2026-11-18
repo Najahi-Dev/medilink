@@ -49,7 +49,7 @@ function ImpactSummary({ clinicId }: { clinicId: string }) {
       </li>
       <li>
         <strong>{plural(impact.futureAppointments, "future appointment")}</strong>
-        {impact.futureAppointments ? " will be cancelled and the patients notified." : " — nothing to cancel."}
+        {impact.futureAppointments ? " will be cancelled and the patients notified." : " - nothing to cancel."}
       </li>
       <li>{plural(impact.linkedPatients, "patient")} keep their accounts and history.</li>
       <li>You can reactivate the clinic later; staff access is restored then.</li>

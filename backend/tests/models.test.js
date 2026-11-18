@@ -7,7 +7,7 @@ test("all MediLink models are exported", () => {
     "User", "Specialization", "Clinic", "ClinicStaff", "Doctor", "Service",
     "DoctorAvailability", "TimeSlot", "Appointment", "Payment",
     "ConsultationRecord", "Review", "SupportTicket", "Conversation", "Message",
-    "Notification", "AuditLog", "Setting", "LoginSession",
+    "Notification", "AuditLog", "Setting", "LoginSession", "RolePermission",
   ];
   assert.deepEqual(Object.keys(models).sort(), expected.sort());
 });

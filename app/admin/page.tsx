@@ -7,9 +7,12 @@ import { formatDateTime } from "@/lib/format";
 import { listAppointments } from "@/lib/services/appointments";
 import { getClinicName, listOpenTickets } from "@/lib/services/dashboard";
 
-export const metadata: Metadata = { title: "Dashboard — MediLink" };
+export const metadata: Metadata = { title: "Dashboard - MediLink" };
 
 const TICKET_TYPE = { feedback: "Feedback", complaint: "Complaint", inquiry: "Inquiry" } as const;
+
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
 
 export default async function AdminHome() {
   const user = await requireRole("clinic_admin");

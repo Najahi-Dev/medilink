@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, HeartPulse } from "lucide-react";
+import { Bell } from "lucide-react";
+import { Logo } from "@/components/brand/logo";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/session";
 import { apiGet } from "@/lib/backend/api";
@@ -34,10 +35,10 @@ export function AppShell({ role, children }: { role: Role; children: React.React
             <MobileNav role={role} />
             <Link
               href={ROLE_HOME[role]}
-              className="flex h-12 items-center gap-2 rounded-lg font-heading text-lg font-bold focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
+              aria-label="MediLink home"
+              className="flex h-12 min-w-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
             >
-              <HeartPulse className="size-6 text-primary" aria-hidden />
-              MediLink
+              <Logo title={null} className="h-6 sm:h-7" />
             </Link>
             <div className="ml-auto flex min-w-0 items-center gap-1">
               <Suspense fallback={<div className="h-12 w-48 animate-pulse rounded-lg bg-muted" />}>
@@ -61,11 +62,11 @@ function Brand({ role }: { role: Role }) {
   return (
     <Link
       href={ROLE_HOME[role]}
-      className="flex h-16 shrink-0 items-center gap-2 border-b px-5 font-heading text-lg font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      aria-label={`MediLink home (${ROLE_LABEL[role]})`}
+      className="flex h-16 shrink-0 items-center gap-2 border-b px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
-      <HeartPulse className="size-6 text-primary" aria-hidden />
-      MediLink
-      <span className="ml-auto rounded-full bg-brand-soft px-2 py-0.5 font-sans text-xs font-semibold tracking-[0.02em] text-primary">
+      <Logo title={null} className="h-5 min-w-0" />
+      <span aria-hidden className="ml-auto shrink-0 rounded-full whitespace-nowrap bg-brand-soft px-2 py-0.5 font-sans text-xs font-semibold tracking-[0.02em] text-primary">
         {ROLE_LABEL[role]}
       </span>
     </Link>

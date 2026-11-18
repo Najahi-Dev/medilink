@@ -16,13 +16,16 @@ import { apiGet, listQuery, type Paginated } from "@/lib/backend/api";
 import { formatDateTime } from "@/lib/format";
 import { hrefWith, param, sortFrom, type SearchParams } from "@/lib/url-state";
 
-export const metadata: Metadata = { title: "Clinic admins — MediLink" };
+export const metadata: Metadata = { title: "Clinic admins - MediLink" };
 
 const PATH = "/super-admin/clinic-admins";
 type ListResponse = Paginated<ClinicAdminRow> & { filters: { clinics: ClinicRef[] } };
 
 // Clinic admin accounts (S4): list with clinic and last sign-in; create (temporary password
 // emailed), reassign clinic, reset password, deactivate / reactivate.
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
+
 export default async function ClinicAdminsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRole("super_admin");
   const params = await searchParams;
@@ -104,7 +107,7 @@ export default async function ClinicAdminsPage({ searchParams }: { searchParams:
                     <StatusBadge status="pending">No clinic</StatusBadge>
                   ),
               },
-              { key: "phone", header: "Phone", cell: (admin) => <span className="tabular">{maskPhone(admin.mobile) ?? "—"}</span> },
+              { key: "phone", header: "Phone", cell: (admin) => <span className="tabular">{maskPhone(admin.mobile) ?? "-"}</span> },
               {
                 key: "lastLogin",
                 header: "Last sign-in",

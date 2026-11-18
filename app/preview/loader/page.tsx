@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/site-header";
 
 // Internal preview of components/ui/loader.tsx; not linked from the app.
 export const metadata: Metadata = {
-  title: "Loader preview — MediLink",
+  title: "Loader preview - MediLink",
   robots: { index: false, follow: false },
 };
 

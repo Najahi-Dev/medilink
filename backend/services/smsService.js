@@ -1,3 +1,5 @@
+const settings = require("./settingsService");
+
 let provider;
 
 const configureSmsProvider = (smsProvider) => {
@@ -7,18 +9,20 @@ const configureSmsProvider = (smsProvider) => {
 
 const sendSms = async (to, message) => {
   if (provider) return provider({ to, message });
-  if (!process.env.SMS_PROVIDER_URL) {
+  const url = settings.get("integrations.smsProviderUrl");
+  const token = settings.get("integrations.smsProviderToken");
+  if (!url) {
     if (process.env.NODE_ENV === "production") throw new Error("SMS_PROVIDER_URL is required in production");
     console.info(`[sms stub] ${message} -> ${to}`);
     return { accepted: true, provider: "development-stub" };
   }
-  const response = await fetch(process.env.SMS_PROVIDER_URL, {
+  const response = await fetch(url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(process.env.SMS_PROVIDER_TOKEN ? { authorization: `Bearer ${process.env.SMS_PROVIDER_TOKEN}` } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ to, message, from: process.env.SMS_FROM }),
+    body: JSON.stringify({ to, message, from: settings.get("notifications.smsFrom") || undefined }),
   });
   if (!response.ok) throw new Error(`SMS provider returned HTTP ${response.status}`);
   return response.json();

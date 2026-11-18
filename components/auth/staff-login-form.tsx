@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { WelcomeScreen } from "@/components/brand/welcome-screen";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -60,7 +61,9 @@ export function StaffLoginForm() {
     changed.current = true;
   }, [step]);
 
+  const [leaving, setLeaving] = useState(false);
   const go = (path: string) => {
+    setLeaving(true);
     router.replace(path);
     router.refresh();
   };
@@ -168,6 +171,8 @@ export function StaffLoginForm() {
   const busy = pending ? <Loader size="sm" label="Working" className="text-current" /> : null;
 
   // ---------- Step: backup codes (shown once after MFA setup) ----------
+  if (leaving) return <WelcomeScreen overlay title="Opening your dashboard…" />;
+
   if (step === "backup") {
     return (
       <div className="space-y-5">

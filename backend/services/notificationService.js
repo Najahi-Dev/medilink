@@ -1,6 +1,7 @@
 const { Notification } = require("../models");
 const { sendEmail } = require("./emailService");
 const { sendSms } = require("./smsService");
+const settings = require("./settingsService");
 
 // Notifications never decide whether a request succeeds. The in-app record is written straight
 // away; email/SMS go out in the background, and any failure is logged instead of turning an
@@ -48,8 +49,9 @@ const notifyUser = async (user, { type, title, body, data = {} }, { external = t
   }
 
   if (!external) return notification;
-  const wantsEmail = user.email && user.notificationPreferences?.email !== false;
-  const wantsSms = user.mobile && user.notificationPreferences?.sms !== false;
+  // System switches (S8 Notifications) first, then the person's own preferences.
+  const wantsEmail = settings.get("notifications.emailEnabled") && user.email && user.notificationPreferences?.email !== false;
+  const wantsSms = settings.get("notifications.smsEnabled") && user.mobile && user.notificationPreferences?.sms !== false;
   if (!wantsEmail && !wantsSms) return notification;
 
   runInBackground(`notify:${type}`, async () => {

@@ -9,7 +9,10 @@ import { requireRole } from "@/lib/auth/session";
 import { formatLongDate } from "@/lib/format";
 import { listAppointments } from "@/lib/services/appointments";
 
-export const metadata: Metadata = { title: "Clinic schedule — MediLink" };
+export const metadata: Metadata = { title: "Clinic schedule - MediLink" };
+
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
 
 export default async function ReceptionHome() {
   const user = await requireRole("reception");

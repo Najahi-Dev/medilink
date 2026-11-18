@@ -157,8 +157,8 @@ export function CompleteProfileForm({ profile, clinics }: { profile: PatientProf
       <section className={SECTION} aria-labelledby="cp-contact">
         <h2 id="cp-contact" className={SECTION_TITLE}>Contact</h2>
         <p className="text-sm text-muted-foreground">
-          Mobile <span className="tabular font-medium text-foreground">{profile.mobile ?? "—"}</span> · Email{" "}
-          <span className="font-medium break-all text-foreground">{profile.email ?? "—"}</span>
+          Mobile <span className="tabular font-medium text-foreground">{profile.mobile ?? "-"}</span> · Email{" "}
+          <span className="font-medium break-all text-foreground">{profile.email ?? "-"}</span>
           <br />
           You can change these from your profile; we&apos;ll send a code to confirm the new one.
         </p>

@@ -348,6 +348,17 @@ const loginSessionSchema = new Schema(
   { timestamps: true },
 );
 
+// Permissions a super admin has switched off for a role (screen S5). Anything not listed keeps the
+// default from config/permissions.js, so a new permission is on for its roles until switched off.
+const rolePermissionSchema = new Schema(
+  {
+    role: { type: String, required: true, unique: true, enum: ["clinic_admin", "doctor", "receptionist", "patient"] },
+    revoked: [{ type: String }],
+    updatedBy: ref("User"),
+  },
+  { timestamps: true },
+);
+
 const definitions = {
   User: userSchema,
   Specialization: specializationSchema,
@@ -368,6 +379,7 @@ const definitions = {
   AuditLog: auditLogSchema,
   Setting: settingSchema,
   LoginSession: loginSessionSchema,
+  RolePermission: rolePermissionSchema,
 };
 
 module.exports = Object.fromEntries(

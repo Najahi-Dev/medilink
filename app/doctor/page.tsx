@@ -7,7 +7,10 @@ import { formatLongDate } from "@/lib/format";
 import { listAppointments } from "@/lib/services/appointments";
 import { listNotifications } from "@/lib/services/dashboard";
 
-export const metadata: Metadata = { title: "Today — MediLink" };
+export const metadata: Metadata = { title: "Today - MediLink" };
+
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
 
 export default async function DoctorHome() {
   const user = await requireRole("doctor");

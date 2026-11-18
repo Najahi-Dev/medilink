@@ -54,3 +54,29 @@ export const formatClockTime = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
   return Number.isFinite(h) && Number.isFinite(m) ? formatMinutes(h * 60 + m) : hhmm;
 };
+
+const percent = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 1 });
+/** 12.5 → "12.5%" (input is already a percentage, not a fraction). */
+export const formatPercent = (value: number) => percent.format(value / 100);
+
+const monthYear = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric", timeZone: "UTC" });
+const monthShortUtc = new Intl.DateTimeFormat(LOCALE, { month: "short", timeZone: "UTC" });
+/** "2026-11" → "November 2026" (a calendar month key, not an instant). */
+export const formatMonthKey = (key: string) => monthYear.format(new Date(`${key}-01T00:00:00Z`));
+/** "2026-11" → "Nov". */
+export const formatMonthKeyShort = (key: string) => monthShortUtc.format(new Date(`${key}-01T00:00:00Z`));
+
+const moneyBy = new Map<string, Intl.NumberFormat>();
+/** Amount in a currency the backend names (e.g. "LKR"), e.g. 2500 → "LKR 2,500.00". */
+export const formatMoneyIn = (amount: number, currency: string) => {
+  if (!moneyBy.has(currency)) moneyBy.set(currency, new Intl.NumberFormat(LOCALE, { style: "currency", currency, currencyDisplay: "code" }));
+  return moneyBy.get(currency)!.format(amount).replace(/ /g, " ");
+};
+
+const oneDecimal = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Average rating out of 5, e.g. 4.25 → "4.3". */
+export const formatRating = (value: number) => oneDecimal.format(value);
+
+const dayMonthYear = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+/** "2026-11-18" (a calendar day, not an instant) → "Nov 18, 2026". */
+export const formatDayKey = (key: string) => dayMonthYear.format(new Date(`${key}T00:00:00Z`));

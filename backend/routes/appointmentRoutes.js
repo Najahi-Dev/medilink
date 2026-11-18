@@ -1,4 +1,5 @@
 const express = require("express");
+const { permit } = require("../middleware/permissions");
 const { param, query, body } = require("express-validator");
 const appointments = require("../controllers/appointmentController");
 const { authenticate, authorize, requirePasswordChanged } = require("../middleware/auth");
@@ -21,19 +22,19 @@ router.get("/search/services", listValidators, query("clinicId").optional().isMo
 router.get("/doctors/:id/profile", param("id").isMongoId(), listValidators, query("date").optional().matches(/^\d{4}-\d{2}-\d{2}$/), validate, appointments.doctorProfile);
 router.get("/availability", scheduleViewer, listValidators, query("doctorId").optional().isMongoId(), query("type").optional().isIn(["weekly", "leave", "block"]), query("startDate").optional().isISO8601(), query("endDate").optional().isISO8601(), validate, appointments.listAvailability);
 router.post("/slots/hold", [...protectedRoute, authorize("patient", "receptionist"), scopedClinicRoles], appointments.validators.slot, validate, appointments.holdSlot);
-router.post("/appointments", [...protectedRoute, authorize("patient", "receptionist"), scopedClinicRoles], appointments.validators.book, validate, appointments.book);
-router.post("/appointments/:id/reschedule", [...protectedRoute, authorize("patient", "receptionist", "clinic_admin"), scopedClinicRoles], param("id").isMongoId(), appointments.validators.reschedule, validate, appointments.reschedule);
-router.post("/appointments/:id/cancel", [...protectedRoute, authorize("patient", "doctor", "receptionist", "clinic_admin"), scopedClinicRoles], param("id").isMongoId(), appointments.validators.cancel, validate, appointments.cancel);
-router.post("/appointments/:id/status", [...protectedRoute, authorize("clinic_admin", "receptionist", "doctor"), scopedClinicRoles], param("id").isMongoId(), appointments.validators.status, validate, appointments.changeStatus);
+router.post("/appointments", [...protectedRoute, authorize("patient", "receptionist"), scopedClinicRoles], permit("appointments.book"), appointments.validators.book, validate, appointments.book);
+router.post("/appointments/:id/reschedule", [...protectedRoute, authorize("patient", "receptionist", "clinic_admin"), scopedClinicRoles], permit("appointments.reschedule"), param("id").isMongoId(), appointments.validators.reschedule, validate, appointments.reschedule);
+router.post("/appointments/:id/cancel", [...protectedRoute, authorize("patient", "doctor", "receptionist", "clinic_admin"), scopedClinicRoles], permit("appointments.cancel"), param("id").isMongoId(), appointments.validators.cancel, validate, appointments.cancel);
+router.post("/appointments/:id/status", [...protectedRoute, authorize("clinic_admin", "receptionist", "doctor"), scopedClinicRoles], permit("appointments.status"), param("id").isMongoId(), appointments.validators.status, validate, appointments.changeStatus);
 router.get("/appointments/mine", [...protectedRoute, authorize("patient")], listValidators, validate, appointments.myAppointments);
 router.get("/appointments/doctor/mine", [...protectedRoute, authorize("doctor"), clinicScope], listValidators, appointments.validators.doctorAppointments, validate, appointments.doctorAppointments);
 router.get("/appointments/schedule", clinicStaff, listValidators, validate, appointments.clinicSchedule);
 router.get("/appointments/:id/print-slip", slipAccess, param("id").isMongoId(), validate, appointments.printSlip);
 
-router.post("/availability", scheduleManager, appointments.validators.availability, validate, appointments.saveAvailability);
-router.post("/availability/block", scheduleManager, appointments.validators.block, validate, appointments.blockDoctorTime);
-router.post("/availability/generate-slots", scheduleAdmin, appointments.validators.generate, validate, appointments.generateSlots);
-router.get("/availability/:doctorId/conflicts", scheduleManager, param("doctorId").isMongoId(), query("startDate").isISO8601(), query("endDate").isISO8601(), validate, appointments.availabilityConflicts);
-router.post("/availability/copy-week", scheduleAdmin, body("doctorId").isMongoId(), body("sourceWeek").isISO8601(), body("targetWeek").isISO8601(), validate, appointments.copyWeek);
+router.post("/availability", scheduleManager, permit("schedules.manage"), appointments.validators.availability, validate, appointments.saveAvailability);
+router.post("/availability/block", scheduleManager, permit("schedules.manage"), appointments.validators.block, validate, appointments.blockDoctorTime);
+router.post("/availability/generate-slots", scheduleAdmin, permit("schedules.manage"), appointments.validators.generate, validate, appointments.generateSlots);
+router.get("/availability/:doctorId/conflicts", scheduleManager, permit("schedules.manage"), param("doctorId").isMongoId(), query("startDate").isISO8601(), query("endDate").isISO8601(), validate, appointments.availabilityConflicts);
+router.post("/availability/copy-week", scheduleAdmin, permit("schedules.manage"), body("doctorId").isMongoId(), body("sourceWeek").isISO8601(), body("targetWeek").isISO8601(), validate, appointments.copyWeek);
 
 module.exports = router;

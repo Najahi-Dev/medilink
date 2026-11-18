@@ -55,7 +55,7 @@ import { APPOINTMENT_STATUSES } from "@/lib/types";
 
 // Internal catalogue of every UI component in the repo, in light and dark. Not linked from the app.
 export const metadata: Metadata = {
-  title: "Components preview — MediLink",
+  title: "Components preview - MediLink",
   robots: { index: false, follow: false },
 };
 
@@ -467,7 +467,7 @@ export default function ComponentsPreview() {
                 </li>
               </ul>
             </Demo>
-            <Demo title="Staff view — every status" source='<AppointmentCard perspective="staff" showDate={false} />'>
+            <Demo title="Staff view - every status" source='<AppointmentCard perspective="staff" showDate={false} />'>
               <ul className="space-y-3">
                 {APPOINTMENT_STATUSES.map((status, i) => (
                   <li key={status}>
@@ -600,7 +600,7 @@ export default function ComponentsPreview() {
                 <div className="space-y-3">
                   <ToastDemos />
                   <p className="text-sm text-muted-foreground">
-                    Top-centre, 5 s, pause on hover/focus, announced politely. For results of an action — never for
+                    Top-centre, 5 s, pause on hover/focus, announced politely. For results of an action - never for
                     errors the user must fix (use inline errors).
                   </p>
                 </div>
