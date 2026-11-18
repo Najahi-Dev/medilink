@@ -49,12 +49,12 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/doctor/profile", label: "Profile", icon: UserRound, phase: 3 },
   ],
   reception: [
-    { href: "/reception", label: "Clinic schedule", icon: CalendarDays, phase: 4 },
-    { href: "/reception/patients", label: "Patients", icon: Users, phase: 4 },
-    { href: "/reception/book", label: "Book appointment", icon: CalendarPlus, phase: 4 },
-    { href: "/reception/chat", label: "Chat & requests", icon: MessagesSquare, phase: 5 },
-    { href: "/reception/reports", label: "Reports", icon: BarChart3, phase: 4 },
-    { href: "/reception/profile", label: "Profile", icon: UserRound, phase: 4 },
+    { href: "/reception", label: "Clinic schedule", icon: CalendarDays, phase: "RC-1" },
+    { href: "/reception/patients", label: "Patients", icon: Users, phase: "RC-2" },
+    { href: "/reception/book", label: "Book appointment", icon: CalendarPlus, phase: "RC-4" },
+    { href: "/reception/chat", label: "Chat & requests", icon: MessagesSquare, phase: "RC-6" },
+    { href: "/reception/reports", label: "Reports", icon: BarChart3, phase: "RC-7" },
+    { href: "/reception/profile", label: "Profile", icon: UserRound, phase: "RC-0" },
   ],
   clinic_admin: [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard, phase: "CA-0" },

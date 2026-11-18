@@ -34,8 +34,15 @@ const chip = (on: boolean) =>
 export function ReportFilters({
   clinics,
   range,
+  groups = GROUPS,
+  defaultGroup = "clinic",
 }: {
-  clinics: Clinic[];
+  /** Which groupings to offer (clinic admins don't get "Clinic"). */
+  groups?: typeof GROUPS;
+  /** The grouping used when the URL has none. */
+  defaultGroup?: string;
+  /** Omit to hide the clinic picker (clinic admin reports). */
+  clinics?: Clinic[];
   range: { startDate: string; endDate: string; today: string; maxDays: number };
 }) {
   const router = useRouter();
@@ -60,7 +67,7 @@ export function ReportFilters({
     { label: "Last 12 months", start: addDays(today, -364) },
     { label: "This year", start: `${today.slice(0, 4)}-01-01` },
   ];
-  const groupBy = params.get("groupBy") ?? "clinic";
+  const groupBy = params.get("groupBy") ?? defaultGroup;
   const selected = (params.get("clinicIds") ?? "").split(",").filter(Boolean);
 
   return (
@@ -120,14 +127,14 @@ export function ReportFilters({
         <fieldset className="min-w-0 space-y-2 lg:shrink-0">
           <legend className="text-sm font-medium">Group by</legend>
           <div className="flex flex-wrap gap-2">
-            {GROUPS.map((group) => (
+            {groups.map((group) => (
               <label key={group.value} className={chip(groupBy === group.value)}>
                 <input
                   type="radio"
                   name="report-group"
                   className="sr-only"
                   checked={groupBy === group.value}
-                  onChange={() => update({ groupBy: group.value === "clinic" ? null : group.value })}
+                  onChange={() => update({ groupBy: group.value === defaultGroup ? null : group.value })}
                 />
                 {group.label}
               </label>
@@ -147,7 +154,7 @@ export function ReportFilters({
         />
 
         <div className="flex items-end gap-2 lg:w-auto">
-          <ClinicPicker clinics={clinics} selected={selected} onApply={(ids) => update({ clinicIds: ids.length ? ids.join(",") : null })} />
+          {clinics && <ClinicPicker clinics={clinics} selected={selected} onApply={(ids) => update({ clinicIds: ids.length ? ids.join(",") : null })} />}
           <span aria-live="polite" className="flex size-12 items-center justify-center">
             {pending && <Loader size="sm" label="Updating the report" />}
           </span>

@@ -2,7 +2,7 @@ import { formatCount, formatMoneyIn, formatPercent, formatRating } from "@/lib/f
 
 // Cross-clinic report (S6): response shape and the measures a super admin can compare by.
 
-export type GroupBy = "clinic" | "service" | "doctor" | "month";
+export type GroupBy = "clinic" | "service" | "doctor" | "month" | "day" | "weekday" | "hour";
 
 export type Metrics = {
   total: number;
@@ -36,6 +36,16 @@ export const GROUPS: { value: GroupBy; label: string; plural: string }[] = [
   { value: "service", label: "Service", plural: "services" },
   { value: "doctor", label: "Doctor", plural: "doctors" },
   { value: "month", label: "Month", plural: "months" },
+];
+
+/** Clinic admin reports (C13): one clinic, so no clinic grouping, plus finer time groupings. */
+export const CLINIC_GROUPS: { value: GroupBy; label: string; plural: string }[] = [
+  { value: "service", label: "Service", plural: "services" },
+  { value: "doctor", label: "Doctor", plural: "doctors" },
+  { value: "month", label: "Month", plural: "months" },
+  { value: "day", label: "Day", plural: "days" },
+  { value: "weekday", label: "Day of the week", plural: "days of the week" },
+  { value: "hour", label: "Time of day", plural: "hours" },
 ];
 
 export type MetricKey = "total" | "revenue" | "patients" | "completionRate" | "cancellationRate" | "noShowRate" | "averageRating";

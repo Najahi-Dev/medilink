@@ -238,6 +238,7 @@ exports.createTicket = asyncHandler(async (req, res) => {
     clinicId,
     subject: req.body.subject,
     description: req.body.description,
+    ...(["complaint", "inquiry", "feedback"].includes(req.body.type) && { type: req.body.type }),
   });
   return response(res, 201, "Support ticket created", ticket);
 });
@@ -690,7 +691,7 @@ exports.validators = {
   review: [body("appointmentId").isMongoId(), body("rating").isInt({ min: 1, max: 5 }).toInt(), body("comment").optional().isString().isLength({ max: 2000 })],
   payment: [body("appointmentId").isMongoId(), body("amount").isFloat({ min: 0 }).toFloat(), body("method").optional().isIn(["cash", "card", "gateway"]), body("reference").optional().isString().isLength({ max: 200 })],
   gatewayCallback: [body("reference").isString().notEmpty(), body("status").isIn(["success", "failed"])],
-  ticket: [body("subject").trim().isLength({ min: 3, max: 200 }), body("description").trim().isLength({ min: 3, max: 5000 }), body("clinicId").optional().isMongoId()],
+  ticket: [body("subject").trim().isLength({ min: 3, max: 200 }), body("description").trim().isLength({ min: 3, max: 5000 }), body("clinicId").optional().isMongoId(), body("type").optional().isIn(["complaint", "inquiry", "feedback"])],
   reply: [
     body("body").trim().isLength({ min: 1, max: 10000 }),
     body("internal").optional().isBoolean(),

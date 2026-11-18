@@ -157,7 +157,7 @@ export function ServiceForm({
                   type="checkbox"
                   className="size-5 shrink-0 accent-primary"
                   checked={types.includes(type)}
-                  onChange={(e) => setTypes((t) => toggle(t, type, e.currentTarget.checked))}
+                  onChange={(e) => { const checked = e.currentTarget.checked; setTypes((t) => toggle(t, type, checked)); }}
                 />
                 <Icon className="size-5 shrink-0 text-brand" aria-hidden />
                 <span className="font-medium">{type === "online" ? "Video visit" : `${VISIT_LABEL[type]} at the clinic`}</span>
@@ -183,7 +183,7 @@ export function ServiceForm({
                       on ? "border-2 border-primary bg-brand-soft" : "border-border-strong hover:bg-accent",
                     )}
                   >
-                    <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={on} onChange={(e) => setDoctorIds((ids) => toggle(ids, doctor.id, e.currentTarget.checked))} />
+                    <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={on} onChange={(e) => { const checked = e.currentTarget.checked; setDoctorIds((ids) => toggle(ids, doctor.id, checked)); }} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium break-words">{doctor.name}</span>
                       {doctor.offersAll && <span className="block text-xs text-muted-foreground">Offers every service now</span>}

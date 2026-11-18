@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  Purpose: Clinic admin: the same filtered appointments as CSV
+  Access: Clinic admin (own clinic only)
+url: "{{baseUrl}}/clinic/appointments/export?from=2026-11-18&to=2026-11-24"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201,409]);});
+      pm.test('CSV download',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv');});
+    language: text/javascript
+order: 75

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CalendarCheck, CalendarClock, CalendarDays, CalendarX2, CircleAlert, ClipboardList, MessageSquareWarning, UserCheck } from "lucide-react";
 import { DataTable } from "@/components/admin/data-table";
 import { VisitStatusBadge, type VisitStatus } from "@/components/appointments/visit-status-badge";
+import { ClinicCharts, type ClinicOverview } from "@/components/clinic/dashboard/clinic-charts";
 import { EmptyState, PageHeader, Section, StatTile } from "@/components/page-parts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { requireRole } from "@/lib/auth/session";
@@ -10,8 +11,8 @@ import { formatCount, formatDateTime, formatDayKey, formatTime } from "@/lib/for
 
 export const metadata: Metadata = { title: "Dashboard - MediLink" };
 
-// Clinic admin home (CA-0): today at the clinic in clinic time. Data: GET /clinic/today.
-// The full dashboard with charts comes in CA-9.
+// Clinic admin dashboard (C3): today at the clinic (CA-0, GET /clinic/today), then this month and
+// the charts (CA-9, GET /clinic/overview). Clinic time throughout.
 
 type Today = {
   date: string;
@@ -39,7 +40,7 @@ export const instant = false;
 
 export default async function AdminHome() {
   const user = await requireRole("clinic_admin");
-  const result = await apiGet<Today>("clinic/today");
+  const [result, overview] = await Promise.all([apiGet<Today>("clinic/today"), apiGet<ClinicOverview>("clinic/overview")]);
 
   if (!result.ok) {
     return (
@@ -147,6 +148,16 @@ export default async function AdminHome() {
           )}
         </Section>
       </div>
+
+      {overview.ok ? (
+        <ClinicCharts data={overview.body.data} />
+      ) : (
+        <Alert variant="error">
+          <CircleAlert aria-hidden />
+          <AlertTitle>We couldn&apos;t load the charts</AlertTitle>
+          <AlertDescription>{overview.body.message || "Please refresh the page in a moment."}</AlertDescription>
+        </Alert>
+      )}
     </div>
   );
 }

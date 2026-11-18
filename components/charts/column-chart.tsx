@@ -45,6 +45,7 @@ export function ColumnChart({
   valueFormat = "count",
   currency = "LKR",
   firstColumnHeader = "Month",
+  labelEvery = 1,
 }: {
   data: Column[];
   /** Plural noun for the values, e.g. "appointments". */
@@ -58,6 +59,8 @@ export function ColumnChart({
   currency?: string;
   /** Header of the first column in the table view. */
   firstColumnHeader?: string;
+  /** Show every Nth axis label (counted from the last column) when columns are narrow. Phones halve it again. */
+  labelEvery?: number;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const fmt = formatter(valueFormat, currency);
@@ -144,7 +147,7 @@ export function ColumnChart({
         <span aria-hidden />
         <ul className="mt-1.5 flex gap-0.5 text-xs text-muted-foreground" aria-hidden>
           {data.map((d, i) => (
-            <li key={d.key} className={cn("min-w-0 flex-1 overflow-visible text-center whitespace-nowrap", (data.length - 1 - i) % 2 === 1 && "max-sm:invisible")}>
+            <li key={d.key} className={cn("min-w-0 flex-1 overflow-visible text-center whitespace-nowrap", (data.length - 1 - i) % labelEvery !== 0 && "invisible", (data.length - 1 - i) % (labelEvery * 2) !== 0 && "max-sm:invisible")}>
               {d.label}
             </li>
           ))}

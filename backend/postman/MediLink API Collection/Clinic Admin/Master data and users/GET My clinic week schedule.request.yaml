@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Purpose: Clinic admin: one week (clinic time) for every active doctor: sessions, time off, bookings and conflicts (outside hours, time off, clinic closed)
+  Access: Clinic admin (own clinic only)
+url: "{{baseUrl}}/clinic/schedules?week=2026-11-16"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201,409]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 70

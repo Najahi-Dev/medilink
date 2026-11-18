@@ -2,12 +2,10 @@ const cron = require("node-cron");
 const { Appointment, Setting, User } = require("../models");
 const { notifyUser } = require("../services/notificationService");
 const { releaseExpiredHolds } = require("../services/bookingService");
+const clinicSettings = require("../services/clinicSettingsService");
 
-const isEnabled = async (key, clinicId, fallback = true) => {
-  const setting = await Setting.findOne({ key, $or: [{ clinicId }, { clinicId: null }] })
-    .sort({ clinicId: -1 }).lean();
-  return setting ? setting.value !== false : fallback;
-};
+// Clinic setting (C14) → older system-wide value → on.
+const isEnabled = async (key, clinicId) => (await clinicSettings.get(clinicId, key)) !== false;
 
 const sendReminders = async () => {
   const now = new Date();
@@ -30,8 +28,8 @@ const sendReminders = async () => {
       if (!user || !user.isActive) continue;
       await notifyUser(user, {
         type: "appointment.reminder",
-        title: `Appointment reminder (${hours}h)`,
-        body: `You have an appointment at ${appointment.startsAt.toISOString()}.`,
+        title: hours === 24 ? "Your appointment is tomorrow" : "Your appointment is in 2 hours",
+        body: await clinicSettings.appointmentMessage(appointment._id, "template.reminder"),
         data: { appointmentId: appointment._id, clinicId: appointment.clinicId },
       });
     }
