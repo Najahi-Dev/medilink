@@ -31,7 +31,13 @@ exports.myClinic = asyncHandler(async (req, res) => {
     timezone: timezoneOf(clinic),
     isActive: clinic.isActive,
     openingHours: clinic.openingHours || [],
-    holidays: clinic.holidays || [],
+    // Closures from today on, with the optional reason (CA-1). Past ones are history.
+    closures: (clinic.holidays || [])
+      .map((d) => new Date(d).toISOString().slice(0, 10))
+      .filter((date) => date >= clinicToday(timezoneOf(clinic)).toISOString().slice(0, 10))
+      .sort()
+      .map((date) => ({ date, reason: clinic.closureNotes?.[date] ?? (clinic.closureNotes instanceof Map ? clinic.closureNotes.get(date) : undefined) ?? null })),
+    today: clinicToday(timezoneOf(clinic)).toISOString().slice(0, 10),
     counts: { doctors, reception, services },
   });
 });

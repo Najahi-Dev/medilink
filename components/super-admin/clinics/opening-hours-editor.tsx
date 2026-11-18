@@ -10,18 +10,21 @@ export function OpeningHoursEditor({
   value,
   onChange,
   invalidDays = [],
+  hideLegend = false,
 }: {
   value: OpeningHour[];
   onChange: (value: OpeningHour[]) => void;
   /** Days whose closing time isn't after the opening time. */
   invalidDays?: number[];
+  /** Keep the legend for screen readers only, when a visible heading already says "Opening hours". */
+  hideLegend?: boolean;
 }) {
   const update = (dayOfWeek: number, patch: Partial<OpeningHour>) =>
     onChange(value.map((row) => (row.dayOfWeek === dayOfWeek ? { ...row, ...patch } : row)));
 
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium">Opening hours</legend>
+      <legend className={cn("mb-2 text-sm font-medium", hideLegend && "sr-only")}>Opening hours</legend>
       <ul className="divide-y rounded-xl border">
         {value.map((row) => {
           const day = formatDayOfWeek(row.dayOfWeek);

@@ -79,5 +79,9 @@ const oneDecimal = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, max
 export const formatRating = (value: number) => oneDecimal.format(value);
 
 const dayMonthYear = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const dayLong = new Intl.DateTimeFormat(LOCALE, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+/** "2026-12-25" (a calendar day, not an instant) → "Friday, December 25, 2026". Used for closures. */
+export const formatDayKeyLong = (key: string) => dayLong.format(new Date(`${key}T00:00:00Z`));
+
 /** "2026-11-18" (a calendar day, not an instant) → "Nov 18, 2026". */
 export const formatDayKey = (key: string) => dayMonthYear.format(new Date(`${key}T00:00:00Z`));

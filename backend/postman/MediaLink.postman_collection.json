@@ -568,6 +568,34 @@
             "method": "GET",
             "url": "{{baseUrl}}/clinic/today"
           }
+        },
+        {
+          "name": "PATCH My clinic details",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic"
+          }
+        },
+        {
+          "name": "PUT My clinic hours",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/clinic/hours"
+          }
+        },
+        {
+          "name": "POST My clinic closure",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/closures"
+          }
+        },
+        {
+          "name": "DELETE My clinic closure",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/clinic/closures/2026-12-25"
+          }
         }
       ]
     },

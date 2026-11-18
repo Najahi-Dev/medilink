@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Purpose: Clinic admin: remove a closure so the clinic opens as usual that day (slots are regenerated)
+  Access: Clinic admin (own clinic only)
+url: "{{baseUrl}}/clinic/closures/2026-12-25"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201,409]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 55

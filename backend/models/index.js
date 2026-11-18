@@ -108,6 +108,8 @@ const clinicSchema = new Schema(
     timezone: { type: String, default: "Asia/Colombo" },
     openingHours: { type: [Schema.Types.Mixed], default: [] },
     holidays: { type: [Date], default: [] },
+    // Optional reason per closure, keyed by calendar day ("2026-12-25": "Christmas Day").
+    closureNotes: { type: Map, of: String, default: {} },
     isActive: { type: Boolean, default: true, index: true },
   },
   timestamps,

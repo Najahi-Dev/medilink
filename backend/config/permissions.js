@@ -16,6 +16,7 @@ const PERMISSIONS = [
   { key: "system.reports", area: "System", label: "View audit logs and system-wide reports", roles: ["super_admin"] },
   { key: "system.settings", area: "System", label: "Change system settings and maintenance mode", roles: ["super_admin"] },
 
+  { key: "clinic.profile", area: "Clinic", label: "Edit clinic details, opening hours and closures", roles: ["clinic_admin"] },
   { key: "staff.create", area: "Clinic", label: "Add doctors and reception staff", roles: ["clinic_admin"] },
   { key: "doctors.manage", area: "Clinic", label: "Edit and deactivate doctors", roles: ["super_admin", "clinic_admin"] },
   { key: "services.manage", area: "Clinic", label: "Manage services and prices", roles: ["super_admin", "clinic_admin"] },

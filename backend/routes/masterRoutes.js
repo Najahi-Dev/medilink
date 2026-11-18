@@ -40,6 +40,12 @@ const clinicController = require("../controllers/clinicController");
 const clinicMember = [...secured, authorize("clinic_admin", "receptionist", "doctor"), clinicScope];
 router.get("/clinic", clinicMember, clinicController.myClinic);
 router.get("/clinic/today", clinicStaff, clinicController.today);
+// CA-1: clinic details, opening hours and closures (C8), for the clinic admin's own clinic.
+const clinicHours = require("../controllers/clinicHoursController");
+router.patch("/clinic", clinicAdmin, permit("clinic.profile"), clinicHours.validators.details, validate, clinicHours.updateDetails);
+router.put("/clinic/hours", clinicAdmin, permit("clinic.profile"), clinicHours.validators.hours, validate, clinicHours.updateHours);
+router.post("/clinic/closures", clinicAdmin, permit("clinic.profile"), clinicHours.validators.closure, validate, clinicHours.addClosure);
+router.delete("/clinic/closures/:date", clinicAdmin, permit("clinic.profile"), clinicHours.validators.closureDate, validate, clinicHours.removeClosure);
 
 router.get("/specializations", listValidators, validate, master.listSpecializations);
 router.post("/specializations", admin, permit("specializations.manage"), master.validators.specialization, validate, master.createSpecialization);
