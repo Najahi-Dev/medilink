@@ -35,6 +35,12 @@ router.patch("/clinics/:id", admin, permit("clinics.manage"), param("id").isMong
 router.delete("/clinics/:id", admin, permit("clinics.manage"), param("id").isMongoId(), master.validators.deactivation, validate, require("../controllers/workflowController").deactivateClinic);
 router.patch("/clinics/:id/active", admin, permit("clinics.manage"), param("id").isMongoId(), master.validators.active, validate, master.setClinicActive);
 
+// The signed-in staff member's own clinic (CA-0).
+const clinicController = require("../controllers/clinicController");
+const clinicMember = [...secured, authorize("clinic_admin", "receptionist", "doctor"), clinicScope];
+router.get("/clinic", clinicMember, clinicController.myClinic);
+router.get("/clinic/today", clinicStaff, clinicController.today);
+
 router.get("/specializations", listValidators, validate, master.listSpecializations);
 router.post("/specializations", admin, permit("specializations.manage"), master.validators.specialization, validate, master.createSpecialization);
 router.patch("/specializations/:id", admin, permit("specializations.manage"), param("id").isMongoId(), master.validators.specialization, validate, master.updateSpecialization);

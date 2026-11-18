@@ -554,6 +554,20 @@
             "method": "PATCH",
             "url": "{{baseUrl}}/users/{{userId}}/clinic"
           }
+        },
+        {
+          "name": "GET My clinic",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic"
+          }
+        },
+        {
+          "name": "GET My clinic today",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/today"
+          }
         }
       ]
     },

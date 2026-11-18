@@ -306,7 +306,7 @@ Extend `lib/types.ts` first; the Mongoose models in `backend/` follow the same s
 | **4. Doctor** | D3–D7 incl. calendar and conflict popup | |
 | **5. Reception** | R3–R10: schedule board, search-first registration, walk-in booking, check-in, ID recovery | |
 | **6. Messaging** | Support requests, all chat screens, notifications for every role | |
-| **7. Clinic Admin** | C3–C14: management, schedules, settings, charts, reports | |
+| **7. Clinic Admin** | C3–C16: management, schedules, settings, charts, reports — see §11 (CA-0 to CA-10) | Next |
 | **8. Super Admin** | S2–S9: clinics, users & roles, audit logs, settings, security — built first, see §10 | ✅ Done |
 | **9. Integrations** | PayHere, exports, live updates, full device QA | |
 
@@ -383,3 +383,34 @@ done. Each phase below ships backend changes, screens and tests together.
 3. Logo uploads (S3, S8): local disk, Cloudinary or S3 — or leave out for now. (Left out of SA-8.)
 4. Report exports (S6): CSV first and PDF / Excel later, or all three at once. (SA-7 ships CSV.)
 5. Clinics are deactivated, never permanently deleted (as the spec recommends) — confirm.
+
+---
+
+## 11. Clinic Admin section (C3–C16)
+
+Next after the Super Admin section. A clinic admin runs **one** clinic: every screen and endpoint is
+scoped to their clinic (`clinicScope`), and every change is audited. Phases follow the order a new
+clinic is set up in: clinic details → services → doctors and staff → schedules → appointments.
+Each phase ships backend changes, screens and tests together, and reuses the SA building blocks
+(DataTable, side panel, ConfirmDialog, charts, ExportButton, settings editor, loading states).
+
+| Phase | Screens | Backend ready | Backend to add | Status |
+| --- | --- | --- | --- | --- |
+| **CA-0 Foundations & profile (C15, C16)** | Real data on every clinic admin screen (drop the mock services), clinic name + status in the top bar, profile (details, password, sessions), notifications page | Own profile, change password, sessions, notifications | Clinic summary for the signed-in admin (`GET /clinic`: name, code, active) | ✅ Done: `GET /clinic`, `GET /clinic/today` (clinic time), clinic in `/auth/me`; dashboard on real data; shared profile and notifications pages (also used by super admins) |
+| **CA-1 Clinic details & hours (C8)** | Clinic info (address, phone, email, map pin), opening hours per weekday, holidays / closures with a calendar list | Clinic model has hours and holidays | `PATCH /clinic` for the admin's own clinic (today only super admins can edit clinics); validation that hours don't overlap; warn when a closure hits booked appointments | Next |
+| **CA-2 Services (C7)** | List with price, duration, consultation types, doctors assigned; form; deactivate / reactivate | Create, update, deactivate | List including inactive with doctor counts; assign doctors from the service form; stop deactivation silently breaking future bookings | |
+| **CA-3 Doctors (C4)** | List with search and status, add doctor (temporary password), detail tabs (profile, services, schedule, appointments), edit, deactivate with future-appointment handling (cancel or reschedule), reactivate, reset password | Create, update, deactivate with strategy, reactivate | Clinic-scoped list with filters and paging; clinic-scoped password reset and sign-out | |
+| **CA-4 Reception staff & clinic users (C5, C14 users)** | Reception list, add (temporary password), edit, reset password, deactivate / reactivate; read-only list of everyone at the clinic | Create receptionist, update staff, staff list | Clinic-scoped reset password, deactivate / reactivate and sign-out for reception | |
+| **CA-5 Schedules (C9)** | Weekly grid per doctor, shifts, leave and blocks, conflict highlights, copy week, generate slots; agenda view on phones | Availability save, block, conflicts, copy week, generate slots | Week view endpoint (all doctors, one week); conflicts against booked appointments shown before saving | |
+| **CA-6 Appointments (C10)** | Monitoring table (date, doctor, status, source filters), Cancellations tab, detail drawer (history, payment, check-in), reschedule / cancel / status, CSV export | Clinic schedule, reschedule, cancel, status, print slip | Paged list with filters and search, cancellation reasons, CSV export | |
+| **CA-7 Patients (C6)** | List and search, detail (visits, requests, payments), edit contact, deactivate / reactivate | List, search, detail, update, deactivate | Visit history and payments on the detail; masked phone numbers in lists | |
+| **CA-8 Clinic settings (C14)** | Slot length, booking window, cancellation cut-off, reminder timing, auto-confirm, message templates; Save / Reset per section | One setting at a time; booking window and cut-off already read per clinic | Clinic-level catalog on top of the SA-8 system settings (clinic value → system value → default), saved a section at a time; backend reads slot length, reminders and auto-confirm from it | |
+| **CA-9 Dashboard & reports (C3, C13)** | Dashboard: KPIs, appointments over time, by status, service demand, doctor workload, busiest hours, today's list; Reports: report types, filters, charts, table, CSV export | Single-clinic report | Clinic dashboard endpoint (clinic time, rescheduled counted once, like SA-6); report grouped by doctor / service / day / hour with CSV | |
+| **CA-10 Complaints, chat & announcements (C11, C12)** | Complaints & inquiries (thread, internal notes, assign, priority, status, feedback summary); admin ↔ staff chat; announcements | Tickets, replies, feedback summary, conversations, announcements | Ticket list filters and paging; unread counts per thread. Shared with build phase 6 (Messaging) | |
+
+**Decisions needed for the Clinic Admin section**
+
+1. Reschedule on doctor deactivation (CA-3): offer "cancel all" only (as SA does today) or also pick new slots per appointment?
+2. Schedules (CA-5): rooms are in the spec. Add rooms now, or leave them out like logo uploads?
+3. Message templates (CA-8): plain text with placeholders (`{patient}`, `{time}`), English only for now?
+4. Reports (CA-9): CSV only, like SA-7?

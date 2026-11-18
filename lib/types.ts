@@ -30,7 +30,10 @@ export type User = {
 };
 
 /** The subset of a user that is safe to send to the browser. */
-export type SessionUser = Pick<User, "id" | "role" | "name" | "email" | "clinicId" | "mustChangePassword">;
+export type SessionUser = Pick<User, "id" | "role" | "name" | "email" | "clinicId" | "mustChangePassword"> & {
+  /** Clinic staff only: the clinic they work at now (from /auth/me). */
+  clinic?: { id: string; name: string; code: string; isActive: boolean } | null;
+};
 
 // ---------- Clinics & services ----------
 

@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const speakeasy = require("speakeasy");
 const QRCode = require("qrcode");
 const { body } = require("express-validator");
-const { User, LoginSession, Clinic } = require("../models");
+const { User, LoginSession, Clinic, ClinicStaff } = require("../models");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
@@ -552,6 +552,16 @@ exports.updateOwnProfile = asyncHandler(async (req, res) => {
 /** Account and security summary for the signed-in user (profile / security screens). */
 exports.me = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id).select("+backupCodeHashes");
+  // Clinic staff: the clinic they work at now (shown in the top bar).
+  let clinic = null;
+  if (staffRoles.includes(user.role)) {
+    const membership = await ClinicStaff.findOne({ userId: user._id, role: user.role, isActive: true })
+      .populate("clinicId", "name code isActive")
+      .lean();
+    if (membership?.clinicId) {
+      clinic = { id: membership.clinicId._id, name: membership.clinicId.name, code: membership.clinicId.code, isActive: membership.clinicId.isActive };
+    }
+  }
   return response(res, 200, "Current user", {
     id: user._id,
     name: user.name,
@@ -565,6 +575,7 @@ exports.me = asyncHandler(async (req, res) => {
     lastLoginAt: user.lastLoginAt,
     mfaEnabled: user.mfaEnabled,
     backupCodesRemaining: user.role === "super_admin" ? (user.backupCodeHashes || []).length : undefined,
+    clinic,
   });
 });
 

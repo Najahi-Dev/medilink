@@ -69,7 +69,7 @@ export function PersonalDetailsForm({ name: initialName, email, mobile: initialM
         <div className="min-w-0 space-y-2 sm:col-span-2">
           <Label htmlFor="pd-email">Email</Label>
           <Input id="pd-email" value={email} readOnly aria-describedby="pd-email-hint" className="bg-surface-subtle" />
-          <p id="pd-email-hint" className="text-sm text-muted-foreground">You sign in with this email. Another super admin can change it if needed.</p>
+          <p id="pd-email-hint" className="text-sm text-muted-foreground">You sign in with this email. A MediLink super admin can change it if needed.</p>
         </div>
       </div>
       <FormMessage id="pd-message" error={error} />

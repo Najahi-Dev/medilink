@@ -21,6 +21,8 @@ export type BackendUser = {
   patientId?: string;
   mustChangePassword?: boolean;
   isProfileComplete?: boolean;
+  /** Clinic staff only: the clinic they work at now. */
+  clinic?: { id: string; name: string; code: string; isActive: boolean } | null;
 };
 
 const base = { httpOnly: true, secure: isProd, sameSite: "lax" as const };
