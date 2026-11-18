@@ -82,7 +82,7 @@ export function BookingFlow() {
     <MotionConfig reducedMotion="user">
       <div
         className={cn(
-          "mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-16",
+          "mx-auto w-full max-w-screen-2xl px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pb-16",
           // Clear the fixed bottom action bar shown below lg
           reference ? "pb-12" : "pb-44 sm:pb-36",
         )}

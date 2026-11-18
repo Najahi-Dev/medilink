@@ -1,0 +1,28 @@
+$kind: http-request
+description: |-
+  Purpose: Switch permissions on or off for roles (all or nothing); super admin permissions are locked
+  Access: Super admin
+url: "{{baseUrl}}/roles/permissions"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "changes": [
+        { "role": "receptionist", "key": "reports.reception", "allowed": false }
+      ]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{superAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,422]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 1170

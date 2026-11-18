@@ -9,13 +9,16 @@ import { requireRole } from "@/lib/auth/session";
 import { listAppointments } from "@/lib/services/appointments";
 import { listNotifications } from "@/lib/services/dashboard";
 
-export const metadata: Metadata = { title: "Home — MediLink" };
+export const metadata: Metadata = { title: "Home - MediLink" };
 
 const QUICK_ACTIONS = [
   { href: "/book", label: "Book appointment", icon: CalendarPlus, primary: true },
   { href: "/patient/support", label: "Get support", icon: LifeBuoy },
   { href: "/patient/chat", label: "Chat with the clinic", icon: MessagesSquare },
 ];
+
+// Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
+export const instant = false;
 
 export default async function PatientHome() {
   const user = await requireRole("patient");

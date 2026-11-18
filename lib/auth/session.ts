@@ -18,6 +18,8 @@ export function toSessionUser(user: BackendUser): SessionUser | null {
     name: user.name,
     email: user.email ?? "",
     mustChangePassword: Boolean(user.mustChangePassword),
+    clinicId: user.clinic?.id,
+    clinic: user.clinic ?? null,
   };
 }
 

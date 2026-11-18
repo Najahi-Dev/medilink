@@ -3,7 +3,7 @@ import { BookingFlow } from "@/components/booking/booking-flow";
 import { SiteHeader } from "@/components/site-header";
 
 export const metadata: Metadata = {
-  title: "Book an appointment — MediLink",
+  title: "Book an appointment - MediLink",
 };
 
 export default function BookPage() {

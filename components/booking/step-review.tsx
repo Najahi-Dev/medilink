@@ -29,7 +29,7 @@ export function StepReview({
       edit: 1 as const,
     },
     video
-      ? { icon: Video, label: "Where", value: "Video call — we’ll text you the link", edit: 1 as const }
+      ? { icon: Video, label: "Where", value: "Video call - we’ll text you the link", edit: 1 as const }
       : { icon: MapPin, label: "Where", value: `${doctor.clinic.name}, ${doctor.clinic.address}`, edit: 1 as const },
     {
       icon: User,

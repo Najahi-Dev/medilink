@@ -1,0 +1,40 @@
+const nodemailer = require("nodemailer");
+const settings = require("./settingsService");
+
+// SMTP comes from system settings (S8 Integrations), falling back to .env. The transport is
+// rebuilt whenever those settings change.
+let transport;
+let transportKey;
+const getTransport = () => {
+  const smtp = {
+    host: settings.get("integrations.smtpHost"),
+    port: settings.get("integrations.smtpPort"),
+    secure: settings.get("integrations.smtpSecure"),
+    user: settings.get("integrations.smtpUser"),
+    pass: settings.get("integrations.smtpPass"),
+  };
+  const key = JSON.stringify(smtp);
+  if (transport && transportKey === key) return transport;
+  if (!smtp.host) {
+    return {
+      sendMail: async ({ to, subject, text }) => {
+        if (process.env.NODE_ENV === "production") throw new Error("SMTP_HOST is required in production");
+        console.info(`[email stub] ${subject} -> ${to}\n${text}`);
+        return { messageId: "development-stub" };
+      },
+    };
+  }
+  transport = nodemailer.createTransport({
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
+  });
+  transportKey = key;
+  return transport;
+};
+
+const sendEmail = (to, subject, text) =>
+  getTransport().sendMail({ from: settings.get("notifications.emailFrom") || undefined, to, subject, text });
+
+module.exports = { sendEmail };

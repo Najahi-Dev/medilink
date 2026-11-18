@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 // Internal reference for the finalized theme (Clinical Trust) — colours, fonts, type scale.
 // Values are read live from app/globals.css, so this page can't drift from the real tokens.
 export const metadata: Metadata = {
-  title: "Theme preview — MediLink",
+  title: "Theme preview - MediLink",
   robots: { index: false, follow: false },
 };
 
@@ -18,7 +18,7 @@ type Token = { name: string; label: string; use: string };
 
 const PALETTE: { group: string; note: string; tokens: Token[] }[] = [
   {
-    group: "Surfaces — 60 %",
+    group: "Surfaces - 60 %",
     note: "Neutral canvas, cards and wells. Most of every screen.",
     tokens: [
       { name: "background", label: "Background", use: "Page canvas" },
@@ -38,11 +38,11 @@ const PALETTE: { group: string; note: string; tokens: Token[] }[] = [
     ],
   },
   {
-    group: "Brand & structure — 40 %",
+    group: "Brand & structure - 40 %",
     note: "Primary actions, navigation, selected states, focus rings, icons.",
     tokens: [
       { name: "primary", label: "Primary", use: "Primary action, selected" },
-      { name: "brand", label: "Brand", use: "Icons, borders, focus — never a fill behind white text" },
+      { name: "brand", label: "Brand", use: "Icons, borders, focus - never a fill behind white text" },
       { name: "brand-hover", label: "Brand hover", use: "Hover on primary" },
       { name: "brand-soft", label: "Brand soft", use: "Selected tint, active nav" },
       { name: "accent", label: "Accent", use: "Hover tint" },
@@ -54,7 +54,7 @@ const PALETTE: { group: string; note: string; tokens: Token[] }[] = [
     note: "Calm, never pure red.",
     tokens: [
       { name: "destructive", label: "Destructive", use: "Destructive actions, errors" },
-      { name: "available", label: "Available", use: "Availability dot only — not text" },
+      { name: "available", label: "Available", use: "Availability dot only - not text" },
     ],
   },
   {
@@ -217,10 +217,10 @@ export default function ThemePreview() {
     <>
       <SiteHeader />
       <ThemeScope>
-        <main className="mx-auto w-full max-w-6xl flex-1 space-y-12 px-4 py-10 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-screen-2xl flex-1 space-y-12 px-4 py-10 sm:px-6 lg:px-8">
           <header className="space-y-2">
             <h1 className="text-2xl leading-tight font-bold tracking-[-0.02em] sm:text-[1.75rem]">
-              Theme preview — Clinical Trust
+              Theme preview - Clinical Trust
             </h1>
             <p className="max-w-[65ch] text-muted-foreground">
               The finalized colour tokens, fonts and type scale from{" "}
@@ -312,7 +312,7 @@ export default function ThemePreview() {
                   <ul className="space-y-1.5">
                     {f.weights.map(({ w, label }) => (
                       <li key={w} className={`${f.className} ${w} break-words`}>
-                        {label} — Book with confidence
+                        {label} - Book with confidence
                       </li>
                     ))}
                   </ul>
@@ -448,7 +448,7 @@ export default function ThemePreview() {
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Sun className="size-4" aria-hidden />
             <Moon className="size-4" aria-hidden />
-            Every token has a light and a dark value — check both before adding a new colour pair.
+            Every token has a light and a dark value - check both before adding a new colour pair.
           </p>
         </main>
       </ThemeScope>
