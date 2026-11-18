@@ -596,6 +596,104 @@
             "method": "DELETE",
             "url": "{{baseUrl}}/clinic/closures/2026-12-25"
           }
+        },
+        {
+          "name": "GET My clinic services",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/services?status=all"
+          }
+        },
+        {
+          "name": "POST My clinic service",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/services"
+          }
+        },
+        {
+          "name": "PATCH My clinic service",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic/services/{{serviceId}}"
+          }
+        },
+        {
+          "name": "PATCH My clinic service active",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic/services/{{serviceId}}/active"
+          }
+        },
+        {
+          "name": "GET My clinic doctors",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/doctors?status=all"
+          }
+        },
+        {
+          "name": "POST My clinic doctor",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/doctors"
+          }
+        },
+        {
+          "name": "GET My clinic doctor",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/doctors/{{doctorId}}"
+          }
+        },
+        {
+          "name": "PATCH My clinic doctor",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic/doctors/{{doctorId}}"
+          }
+        },
+        {
+          "name": "GET My clinic staff",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/staff?role=all"
+          }
+        },
+        {
+          "name": "POST My clinic reception",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/reception"
+          }
+        },
+        {
+          "name": "PATCH My clinic reception",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic/reception/{{userId}}"
+          }
+        },
+        {
+          "name": "PATCH My clinic reception active",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/clinic/reception/{{userId}}/active"
+          }
+        },
+        {
+          "name": "POST My clinic staff reset password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/staff/{{userId}}/reset-password"
+          }
+        },
+        {
+          "name": "POST My clinic staff sign out",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/staff/{{userId}}/sign-out"
+          }
         }
       ]
     },

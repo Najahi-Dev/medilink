@@ -1008,3 +1008,9 @@ exports.validators = {
   ],
   active: [body("isActive").isBoolean().toBoolean()],
 };
+
+// Shared with the clinic admin staff screens (CA-3, CA-4).
+exports.createStaffAccount = createStaffAccount;
+exports.devOnly = devOnly;
+exports.publicUser = publicUser;
+exports.randomPassword = randomPassword;

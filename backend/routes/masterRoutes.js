@@ -45,6 +45,24 @@ const clinicHours = require("../controllers/clinicHoursController");
 router.patch("/clinic", clinicAdmin, permit("clinic.profile"), clinicHours.validators.details, validate, clinicHours.updateDetails);
 router.put("/clinic/hours", clinicAdmin, permit("clinic.profile"), clinicHours.validators.hours, validate, clinicHours.updateHours);
 router.post("/clinic/closures", clinicAdmin, permit("clinic.profile"), clinicHours.validators.closure, validate, clinicHours.addClosure);
+// CA-2: services at the clinic admin's own clinic (C7).
+const clinicServices = require("../controllers/clinicServicesController");
+router.get("/clinic/services", clinicAdmin, permit("services.manage"), clinicServices.validators.list, validate, clinicServices.list);
+router.post("/clinic/services", clinicAdmin, permit("services.manage"), clinicServices.validators.create, validate, clinicServices.create);
+router.patch("/clinic/services/:id", clinicAdmin, permit("services.manage"), clinicServices.validators.update, validate, clinicServices.update);
+router.patch("/clinic/services/:id/active", clinicAdmin, permit("services.manage"), clinicServices.validators.active, validate, clinicServices.setActive);
+// CA-3 doctors and CA-4 reception staff / clinic users (C4, C5, C14 users).
+const clinicStaff2 = require("../controllers/clinicStaffController");
+router.get("/clinic/doctors", clinicAdmin, permit("doctors.manage"), clinicStaff2.validators.list, validate, clinicStaff2.listDoctors);
+router.post("/clinic/doctors", clinicAdmin, permit("staff.create"), clinicStaff2.validators.createDoctor, validate, clinicStaff2.createDoctor);
+router.get("/clinic/doctors/:id", clinicAdmin, permit("doctors.manage"), clinicStaff2.validators.doctorId, validate, clinicStaff2.doctorDetail);
+router.patch("/clinic/doctors/:id", clinicAdmin, permit("doctors.manage"), clinicStaff2.validators.updateDoctor, validate, clinicStaff2.updateDoctor);
+router.get("/clinic/staff", clinicAdmin, clinicStaff2.validators.list, validate, clinicStaff2.listStaff);
+router.post("/clinic/reception", clinicAdmin, permit("staff.create"), clinicStaff2.validators.createReceptionist, validate, clinicStaff2.createReceptionist);
+router.patch("/clinic/reception/:userId", clinicAdmin, permit("staff.manage"), clinicStaff2.validators.updateReceptionist, validate, clinicStaff2.updateReceptionist);
+router.patch("/clinic/reception/:userId/active", clinicAdmin, permit("staff.manage"), clinicStaff2.validators.active, validate, clinicStaff2.setReceptionistActive);
+router.post("/clinic/staff/:userId/reset-password", clinicAdmin, permit("staff.manage"), clinicStaff2.validators.userId, validate, clinicStaff2.resetPassword);
+router.post("/clinic/staff/:userId/sign-out", clinicAdmin, permit("staff.manage"), clinicStaff2.validators.userId, validate, clinicStaff2.signOutEverywhere);
 router.delete("/clinic/closures/:date", clinicAdmin, permit("clinic.profile"), clinicHours.validators.closureDate, validate, clinicHours.removeClosure);
 
 router.get("/specializations", listValidators, validate, master.listSpecializations);

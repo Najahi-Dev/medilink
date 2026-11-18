@@ -134,6 +134,11 @@ const doctorSchema = new Schema(
     consultationTypes: { type: [String], default: ["in_person"] },
     serviceIds: [{ type: Schema.Types.ObjectId, ref: "Service" }],
     consultationDurationMinutes: { type: Number, default: 30, min: 5 },
+    // Shown on the doctor card (UI rules §4.2): credentials, experience, languages (CA-3).
+    qualifications: { type: String, trim: true, maxlength: 200 },
+    registrationNumber: { type: String, trim: true, maxlength: 40 },
+    experienceYears: { type: Number, min: 0, max: 70 },
+    languages: { type: [String], default: undefined },
     isActive: { type: Boolean, default: true, index: true },
     disabledByClinic: { type: Boolean, default: false },
   },
@@ -146,6 +151,8 @@ const serviceSchema = new Schema(
     description: String,
     durationMinutes: { type: Number, required: true, min: 5 },
     price: { type: Number, min: 0, default: 0 },
+    // Visit types this service can be booked as (CA-2). Empty (older services) means both.
+    consultationTypes: { type: [{ type: String, enum: ["in_person", "online"] }], default: undefined },
     isActive: { type: Boolean, default: true, index: true },
   },
   timestamps,

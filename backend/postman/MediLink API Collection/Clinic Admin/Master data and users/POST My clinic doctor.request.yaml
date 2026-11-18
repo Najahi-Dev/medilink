@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Purpose: Clinic admin: add a doctor (temporary password emailed; returned outside production)
+  Access: Clinic admin (own clinic only)
+url: "{{baseUrl}}/clinic/doctors"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {"name":"Dr Nimal Perera","email":"nimal@example.com","mobile":"+94771112222","consultationTypes":["in_person"],"consultationDurationMinutes":20,"qualifications":"MBBS, MD","experienceYears":12,"languages":["Sinhala","English"]}
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 61

@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Purpose: Clinic admin: everyone at the clinic (clinic admins, doctors, reception) with account state and last sign-in
+  Access: Clinic admin (own clinic only)
+url: "{{baseUrl}}/clinic/staff?role=all"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 64

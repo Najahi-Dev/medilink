@@ -70,13 +70,17 @@ const bookAppointment = async ({
       const patient = await User.findOne({ _id: patientId, role: "patient", isActive: true }).session(session);
       if (!patient) throw new AppError("Active patient not found", 404);
       const selectedServiceId = serviceId || slot.serviceId;
+      const selectedConsultationType = consultationType || "in_person";
       if (selectedServiceId) {
         const service = await Service.findOne({ _id: selectedServiceId, clinicId: slot.clinicId, isActive: true }).session(session);
         if (!service || (doctor.serviceIds.length && !doctor.serviceIds.some((id) => String(id) === String(service._id)))) {
           throw new AppError("Service is not available for this doctor and clinic", 422);
         }
+        // Services saved before visit types existed allow both.
+        if (service.consultationTypes?.length && !service.consultationTypes.includes(selectedConsultationType)) {
+          throw new AppError(selectedConsultationType === "online" ? "This service can't be booked as a video visit" : "This service is only offered as a video visit", 422, "VISIT_TYPE_NOT_OFFERED");
+        }
       }
-      const selectedConsultationType = consultationType || "in_person";
       if (!doctor.consultationTypes.includes(selectedConsultationType)) {
         throw new AppError("Consultation type is not available for this doctor", 422);
       }
