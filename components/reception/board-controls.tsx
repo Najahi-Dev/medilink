@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
@@ -31,7 +31,7 @@ export function DaySwitcher({ date, today, path }: { date: string; today: string
         <Label htmlFor="board-day" className="sr-only">
           Day
         </Label>
-        <Input id="board-day" type="date" value={date} onChange={(e) => e.currentTarget.value && go(e.currentTarget.value)} className="w-44 tabular" />
+        <DateField id="board-day" value={date} onValueChange={(value) => value && go(value)} className="w-44 tabular" />
       </div>
       <Button variant="outline" size="icon" onClick={() => go(addDays(date, 1))} aria-label="Next day">
         <ChevronRight aria-hidden />

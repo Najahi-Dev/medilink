@@ -15,6 +15,21 @@ const { csvCell } = require("./auditController");
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = ["pending", "confirmed", "arrived", "in_progress", "completed", "cancelled", "no_show", "rescheduled"];
 const SOURCES = ["online", "reception", "phone", "walk_in"];
+// Payment state of an appointment, from its payments: "paid" once a payment succeeded, "refunded" when
+// the latest settled payment was refunded, otherwise "unpaid" (no payment, or only pending / failed).
+const PAYMENTS = ["paid", "unpaid", "refunded"];
+
+/** Map of appointment id -> { status, amount, currency, method, paidAt } for appointments with a settled payment. */
+const paymentStates = async (appointmentIds) => {
+  if (!appointmentIds.length) return new Map();
+  const rows = await Payment.aggregate([
+    { $match: { appointmentId: { $in: appointmentIds }, status: { $in: ["paid", "refunded"] } } },
+    { $sort: { updatedAt: -1, createdAt: -1 } },
+    { $group: { _id: "$appointmentId", status: { $first: "$status" }, amount: { $first: "$amount" }, currency: { $first: "$currency" }, method: { $first: "$method" }, paidAt: { $first: "$paidAt" } } },
+  ]);
+  return new Map(rows.map((r) => [String(r._id), { status: r.status, amount: r.amount, currency: r.currency, method: r.method, paidAt: r.paidAt ?? null }]));
+};
+const paymentOf = (states, id) => states.get(String(id)) ?? { status: "unpaid", amount: null, currency: null, method: null, paidAt: null };
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
 const addDays = (key, n) => {
@@ -60,6 +75,14 @@ const buildFilter = async (req, timezone) => {
     const patients = await User.find({ role: "patient", $or: [{ name: regex }, { patientId: regex }, { mobile: regex }] }).select("_id").limit(500).lean();
     filter.$or = [{ patientId: { $in: patients.map((p) => p._id) } }, { bookingReference: regex }];
   }
+  if (PAYMENTS.includes(q.payment)) {
+    // Candidates ignore the status filter so the per-status counts stay right; Mongo intersects them.
+    const rest = { ...filter };
+    delete rest.status;
+    const ids = await Appointment.find(rest).distinct("_id");
+    const states = await paymentStates(ids);
+    filter._id = { $in: ids.filter((id) => paymentOf(states, id).status === q.payment) };
+  }
   return { filter, range };
 };
 
@@ -68,7 +91,7 @@ const populate = (q) => q
   .populate({ path: "doctorId", select: "userId", populate: { path: "userId", select: "name" } })
   .populate("serviceId", "name price");
 
-const present = (a, { fullContact = false } = {}) => ({
+const present = (a, { fullContact = false, payment } = {}) => ({
   id: a._id,
   bookingReference: a.bookingReference ?? null,
   startsAt: a.startsAt,
@@ -92,6 +115,7 @@ const present = (a, { fullContact = false } = {}) => ({
   cancellation: ["cancelled", "no_show"].includes(a.status)
     ? { reason: a.cancellationReason ?? null, requestedBy: a.cancellationRequestedBy ?? null }
     : null,
+  ...(payment && { payment }),
   createdAt: a.createdAt,
 });
 
@@ -117,8 +141,9 @@ exports.list = asyncHandler(async (req, res) => {
     Doctor.find({ clinicId: req.clinicId }).populate("userId", "name").select("userId isActive").lean(),
     Service.find({ clinicId: req.clinicId }).select("name isActive").sort({ name: 1 }).lean(),
   ]);
+  const states = await paymentStates(items.map((a) => a._id));
   return response(res, 200, "Appointments", {
-    items: items.map((a) => present(a)),
+    items: items.map((a) => present(a, { payment: paymentOf(states, a._id) })),
     pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
     range: { from: range.from, to: range.to, today: range.today, timezone },
     counts: Object.fromEntries(byStatus.map((s) => [s._id, s.count])),
@@ -166,12 +191,15 @@ exports.openSlots = asyncHandler(async (req, res) => {
 
 const STATUS_LABEL = { pending: "Waiting to confirm", confirmed: "Confirmed", arrived: "Arrived", in_progress: "In consultation", completed: "Completed", cancelled: "Cancelled", no_show: "No-show", rescheduled: "Rescheduled" };
 
+const PAYMENT_LABEL = { paid: "Paid", unpaid: "Not paid", refunded: "Refunded" };
+
 exports.exportCsv = asyncHandler(async (req, res) => {
   const { timezone } = await clinicOf(req);
   const { filter, range } = await buildFilter(req, timezone);
   const items = await populate(Appointment.find(filter).sort({ startsAt: 1 }).limit(10_000)).lean();
+  const states = await paymentStates(items.map((a) => a._id));
   const local = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const header = ["Date and time (clinic time)", "Reference", "Patient", "Patient ID", "Doctor", "Service", "Visit type", "Booked via", "Status", "Cancellation reason", "Cancelled by"];
+  const header = ["Date and time (clinic time)", "Reference", "Patient", "Patient ID", "Doctor", "Service", "Visit type", "Booked via", "Status", "Payment", "Cancellation reason", "Cancelled by"];
   const lines = [header, ...items.map((a) => {
     const p = present(a);
     return [
@@ -184,6 +212,7 @@ exports.exportCsv = asyncHandler(async (req, res) => {
       p.consultationType === "online" ? "Video" : "In person",
       p.bookingSource,
       STATUS_LABEL[p.status] ?? p.status,
+      PAYMENT_LABEL[paymentOf(states, a._id).status],
       p.cancellation?.reason ?? "",
       p.cancellation?.requestedBy ?? "",
     ];
@@ -199,6 +228,7 @@ const listQuery = [
   query("view").optional().isIn(["all", "cancellations"]),
   query("status").optional().isIn(["active", ...STATUSES]),
   query("source").optional().isIn(SOURCES),
+  query("payment").optional().isIn(PAYMENTS),
   query("type").optional().isIn(["in_person", "online"]),
   query("requestedBy").optional().isIn(["patient", "doctor", "clinic"]),
   query("doctorId").optional().isMongoId(),

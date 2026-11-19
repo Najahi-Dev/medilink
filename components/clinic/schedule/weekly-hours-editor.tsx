@@ -8,7 +8,7 @@ import { FormMessage } from "@/components/auth/form-message";
 import { AffectedAppointmentsDialog } from "@/components/clinic/affected-appointments-dialog";
 import type { Affected, Strategy } from "@/components/clinic/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TimeField } from "@/components/forms/date-time-picker";
 import { Loader } from "@/components/ui/loader";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { ApiError, apiFetch } from "@/lib/api/client";
@@ -126,11 +126,11 @@ function WeeklyHoursForm({ doctor, clinicHours, onDone }: { doctor: DoctorWeek; 
               ) : (
                 mine.map((row) => (
                   <div key={row.key} className="flex flex-wrap items-center gap-2">
-                    <Input type="time" aria-label={`${day} session start`} value={row.startTime} onChange={(e) => update(row.key, { startTime: e.currentTarget.value })} className="min-w-0 flex-1 tabular sm:max-w-36" />
+                    <TimeField aria-label={`${day} session start`} value={row.startTime} onValueChange={(value) => update(row.key, { startTime: value })} className="min-w-0 flex-1 tabular sm:max-w-36" />
                     <span className="text-muted-foreground" aria-hidden>
                       to
                     </span>
-                    <Input type="time" aria-label={`${day} session end`} value={row.endTime} onChange={(e) => update(row.key, { endTime: e.currentTarget.value })} className="min-w-0 flex-1 tabular sm:max-w-36" />
+                    <TimeField aria-label={`${day} session end`} value={row.endTime} onValueChange={(value) => update(row.key, { endTime: value })} className="min-w-0 flex-1 tabular sm:max-w-36" />
                     <Button type="button" variant="ghost" size="icon" onClick={() => setRows((r) => r.filter((x) => x.key !== row.key))} aria-label={`Remove the ${day} session starting ${formatClockTime(row.startTime)}`}>
                       <Trash2 aria-hidden />
                     </Button>

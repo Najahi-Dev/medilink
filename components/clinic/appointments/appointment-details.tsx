@@ -12,6 +12,7 @@ import { FieldError } from "@/components/forms/field-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
@@ -498,7 +499,7 @@ function RescheduleButton({ appointment, timezone, today, onDone }: { appointmen
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor={`resched-date-${appointment.id}`}>Day</Label>
-            <Input id={`resched-date-${appointment.id}`} type="date" min={today} value={date} onChange={(e) => void loadSlots(e.currentTarget.value)} className="tabular sm:max-w-48" />
+            <DateField id={`resched-date-${appointment.id}`} min={today} value={date} onValueChange={(value) => void loadSlots(value)} className="tabular sm:max-w-48" />
           </div>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Time</legend>

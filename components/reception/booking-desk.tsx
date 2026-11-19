@@ -11,6 +11,7 @@ import { DateOfBirthInput, EMPTY_DATE, dateOfBirthFirstId, toIsoDate, type DateP
 import { FieldError } from "@/components/forms/field-error";
 import { isValidNic } from "@/lib/identity";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
@@ -623,7 +624,7 @@ function DaySlots({ doctor, day, today, onDay, tz, selected, onPick }: { doctor:
             <CalendarDays className="size-4 text-brand" aria-hidden />
             Or pick a day with {doctor.name}
           </Label>
-          <Input id="bk-day" type="date" min={today} value={day} onChange={(e) => e.currentTarget.value && onDay(e.currentTarget.value)} className="w-48 tabular" />
+          <DateField id="bk-day" min={today} value={day} onValueChange={(value) => value && onDay(value)} className="w-48 tabular" />
         </div>
       </div>
       <p className="text-sm text-muted-foreground tabular">{formatDayKeyLong(day)}</p>

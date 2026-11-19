@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Clock, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Label } from "@/components/ui/label";
 
 // Date range and the two "only show…" switches for the audit log (S7). Like TableToolbar, every
@@ -35,11 +35,11 @@ export function AuditExtraFilters() {
       <div className="grid grid-cols-2 gap-3 sm:w-[24rem]">
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="audit-from">From</Label>
-          <Input id="audit-from" type="date" className="tabular" defaultValue={params.get("startDate") ?? ""} max={params.get("endDate") ?? undefined} onChange={(e) => update("startDate", e.currentTarget.value || null)} />
+          <DateField id="audit-from" className="tabular" defaultValue={params.get("startDate") ?? ""} max={params.get("endDate") ?? undefined} onValueChange={(value) => update("startDate", value || null)} />
         </div>
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="audit-to">To</Label>
-          <Input id="audit-to" type="date" className="tabular" defaultValue={params.get("endDate") ?? ""} min={params.get("startDate") ?? undefined} onChange={(e) => update("endDate", e.currentTarget.value || null)} />
+          <DateField id="audit-to" className="tabular" defaultValue={params.get("endDate") ?? ""} min={params.get("startDate") ?? undefined} onValueChange={(value) => update("endDate", value || null)} />
         </div>
       </div>
       <fieldset className="flex flex-wrap gap-2">

@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarOff } from "lucide-react";
+import { CalendarOff, Ellipsis, GraduationCap, Plane, Presentation, Thermometer, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { AffectedAppointmentsDialog } from "@/components/clinic/affected-appointments-dialog";
 import type { Affected, Strategy } from "@/components/clinic/types";
 import { FormMessage } from "@/components/auth/form-message";
+import { ChoiceCards, type Choice } from "@/components/forms/choice-cards";
 import { FieldError } from "@/components/forms/field-error";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateField, TimeField } from "@/components/forms/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
@@ -18,13 +19,13 @@ import { formatCount } from "@/lib/format";
 
 type Clash = { _id: string; startsAt: string; status: string; patient: { name: string } | null };
 
-const reasonOptions = [
-  "Annual leave",
-  "Sick leave",
-  "Conference",
-  "Training",
-  "Personal",
-  "Other",
+const reasonOptions: Choice<string>[] = [
+  { value: "Annual leave", label: "Annual leave", icon: Plane },
+  { value: "Sick leave", label: "Sick leave", icon: Thermometer },
+  { value: "Conference", label: "Conference", icon: Presentation },
+  { value: "Training", label: "Training", icon: GraduationCap },
+  { value: "Personal", label: "Personal", icon: UserRound },
+  { value: "Other", label: "Other", icon: Ellipsis },
 ];
 
 const toMinutes = (time: string) => {
@@ -148,12 +149,11 @@ export function BlockTimeForm({ today }: { today: string }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="block-start">From</Label>
-                <Input
+                <DateField
                   id="block-start"
-                  type="date"
                   min={today}
                   value={startDate}
-                  onChange={(event) => setStartDate(event.currentTarget.value)}
+                  onValueChange={(value) => setStartDate(value)}
                   aria-invalid={Boolean(errors.startDate)}
                   className="tabular"
                 />
@@ -163,12 +163,11 @@ export function BlockTimeForm({ today }: { today: string }) {
                 <Label htmlFor="block-end">
                   To <span className="font-normal text-muted-foreground">(optional)</span>
                 </Label>
-                <Input
+                <DateField
                   id="block-end"
-                  type="date"
                   min={startDate || today}
                   value={endDate}
-                  onChange={(event) => setEndDate(event.currentTarget.value)}
+                  onValueChange={(value) => setEndDate(value)}
                   aria-invalid={Boolean(errors.endDate)}
                   className="tabular"
                 />
@@ -201,29 +200,19 @@ export function BlockTimeForm({ today }: { today: string }) {
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor="block-start-time">Start time</Label>
-                  <Input id="block-start-time" type="time" step={900} value={startTime} onChange={(event) => setStartTime(event.currentTarget.value)} className="tabular" />
+                  <TimeField id="block-start-time" stepMinutes={15} value={startTime} onValueChange={(value) => setStartTime(value)} className="tabular" />
                 </div>
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor="block-end-time">End time</Label>
-                  <Input id="block-end-time" type="time" step={900} value={endTime} onChange={(event) => setEndTime(event.currentTarget.value)} aria-invalid={Boolean(errors.time)} className="tabular" />
+                  <TimeField id="block-end-time" stepMinutes={15} value={endTime} onValueChange={(value) => setEndTime(value)} aria-invalid={Boolean(errors.time)} className="tabular" />
                 </div>
               </div>
               <FieldError id="block-time-error" message={errors.time} />
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="block-reason">Reason</Label>
-            <select
-              id="block-reason"
-              value={reason}
-              onChange={(event) => setReason(event.currentTarget.value)}
-              aria-invalid={Boolean(errors.reason)}
-              className="h-12 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-fine:h-11"
-            >
-              <option value="">Select a reason</option>
-              {reasonOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
+          <div id="block-reason">
+            <ChoiceCards legend="Reason" name="block-reason" options={reasonOptions} value={reason} onChange={setReason} columns={2} describedBy={errors.reason ? "block-reason-error" : undefined} />
             <FieldError id="block-reason-error" message={errors.reason} />
           </div>
 

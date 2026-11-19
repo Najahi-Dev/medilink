@@ -48,7 +48,14 @@ export async function getAccessToken() {
  */
 export async function requireRole(...roles: Role[]): Promise<SessionUser> {
   const user = await getSession();
-  if (!user) redirect(roles.length === 1 && roles[0] === "patient" ? "/patient-login" : "/login");
+  if (!user) {
+    // A token cookie the backend no longer accepts (signed out elsewhere, session revoked) still
+    // looks valid to proxy.ts, which would bounce the sign-in page straight back here: an endless
+    // reload. Go through refresh instead: it renews the session if it can, otherwise clears the
+    // dead cookies and opens the right sign-in page.
+    if (await getAccessToken()) redirect(`/api/auth/refresh?next=${encodeURIComponent(ROLE_HOME[roles[0] ?? "patient"])}`);
+    redirect(roles.length === 1 && roles[0] === "patient" ? "/patient-login" : "/login");
+  }
   if (roles.length && !roles.includes(user.role)) redirect(ROLE_HOME[user.role]);
   return user;
 }

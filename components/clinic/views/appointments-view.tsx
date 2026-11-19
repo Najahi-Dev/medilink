@@ -8,7 +8,8 @@ import { ExportButton } from "@/components/admin/export-button";
 import { TableToolbar } from "@/components/admin/table-toolbar";
 import { VisitStatusBadge } from "@/components/appointments/visit-status-badge";
 import { AppointmentDetails } from "@/components/clinic/appointments/appointment-details";
-import { REQUESTED_BY, SOURCE_LABEL, type AppointmentsResponse } from "@/components/clinic/appointments/types";
+import { PaymentBadge } from "@/components/clinic/appointments/payment-badge";
+import { PAYMENT_LABEL, REQUESTED_BY, SOURCE_LABEL, type AppointmentsResponse } from "@/components/clinic/appointments/types";
 import { EmptyState, PageHeader } from "@/components/page-parts";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -23,7 +24,7 @@ import { hrefWith, param, type SearchParams } from "@/lib/url-state";
 // Cancellations view, filters in the URL, a detail panel with the next steps, and CSV export.
 // Data: GET /clinic/appointments.
 
-const KEYS = ["from", "to", "view", "status", "doctorId", "serviceId", "source", "type", "requestedBy", "search", "page"];
+const KEYS = ["from", "to", "view", "status", "doctorId", "serviceId", "source", "payment", "type", "requestedBy", "search", "page"];
 const addDays = (key: string, n: number) => {
   const d = new Date(`${key}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -112,6 +113,7 @@ export async function AppointmentsView({ searchParams, base = "/admin", role = "
                     },
                   ]),
               { name: "source", label: "Booked via", allLabel: "Any way", options: Object.entries(SOURCE_LABEL).map(([value, label]) => ({ value, label })) },
+              { name: "payment", label: "Payment", allLabel: "Any payment", options: Object.entries(PAYMENT_LABEL).map(([value, label]) => ({ value, label })) },
             ]}
           />
         </Suspense>
@@ -197,6 +199,7 @@ export async function AppointmentsView({ searchParams, base = "/admin", role = "
               }
             : { key: "source", header: "Booked via", cell: (a) => <span className="text-sm">{SOURCE_LABEL[a.bookingSource]}</span> },
           { key: "status", header: "Status", cell: (a) => <VisitStatusBadge status={a.status} /> },
+          { key: "payment", header: "Payment", cell: (a) => (a.payment ? <PaymentBadge payment={a.payment} className="items-end md:items-start" /> : "-") },
           { key: "view", header: "Details", align: "right", cell: (a) => <AppointmentDetails row={a} timezone={timezone} today={today} desk={base === "/reception"} /> },
         ]}
         empty={

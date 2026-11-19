@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FieldError } from "@/components/forms/field-error";
 import { SearchableSelect } from "@/components/forms/searchable-select";
 import { Button } from "@/components/ui/button";
+import { DateField, TimeField } from "@/components/forms/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
@@ -158,13 +159,13 @@ function TimeOffForm({ doctors, today, onDone }: { doctors: Doctor[]; today: str
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="min-w-0 space-y-2">
             <Label htmlFor="timeoff-start">From</Label>
-            <Input id="timeoff-start" type="date" min={today} value={startDate} onChange={(e) => setStartDate(e.currentTarget.value)} className="tabular" />
-            {!allDay && <Input type="time" aria-label="Start time" value={startTime} onChange={(e) => setStartTime(e.currentTarget.value)} className="tabular" />}
+            <DateField id="timeoff-start" min={today} value={startDate} onValueChange={(value) => setStartDate(value)} className="tabular" />
+            {!allDay && <TimeField aria-label="Start time" value={startTime} onValueChange={(value) => setStartTime(value)} className="tabular" />}
           </div>
           <div className="min-w-0 space-y-2">
             <Label htmlFor="timeoff-end">To</Label>
-            <Input id="timeoff-end" type="date" min={startDate || today} value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} className="tabular" />
-            {!allDay && <Input type="time" aria-label="End time" value={endTime} onChange={(e) => setEndTime(e.currentTarget.value)} className="tabular" />}
+            <DateField id="timeoff-end" min={startDate || today} value={endDate} onValueChange={(value) => setEndDate(value)} className="tabular" />
+            {!allDay && <TimeField aria-label="End time" value={endTime} onValueChange={(value) => setEndTime(value)} className="tabular" />}
           </div>
         </div>
         <p className="text-sm text-muted-foreground">Clinic time. Up to 3 months at a time.</p>

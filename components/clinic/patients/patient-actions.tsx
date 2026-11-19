@@ -6,6 +6,7 @@ import { Pencil, UserCheck, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/auth/form-message";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DateOfBirthInput, dateOfBirthFirstId, fromIsoDate, toIsoDate, type DateParts } from "@/components/forms/date-of-birth-input";
 import { FieldError } from "@/components/forms/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,7 +40,10 @@ export function EditPatientButton({ patient }: { patient: PatientDetail }) {
 function PatientForm({ patient, onDone }: { patient: PatientDetail; onDone: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(patient.name);
-  const [dob, setDob] = useState(patient.dateOfBirth ? patient.dateOfBirth.slice(0, 10) : "");
+  // Date of birth as three number fields (UI rules §5), never a calendar.
+  const [dobParts, setDobParts] = useState<DateParts>(fromIsoDate(patient.dateOfBirth ? patient.dateOfBirth.slice(0, 10) : null));
+  const dobTyped = Boolean(dobParts.day || dobParts.month || dobParts.year);
+  const dob = toIsoDate(dobParts) ?? (dobTyped ? "invalid" : "");
   const [prefs, setPrefs] = useState(patient.notificationPreferences);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +52,7 @@ function PatientForm({ patient, onDone }: { patient: PatientDetail; onDone: () =
   const errors = submitted
     ? {
         ...(name.trim().length < 2 && { name: "Enter the patient's full name." }),
-        ...(dob && (dob >= today || dob < "1900-01-01") && { dob: "Enter a real date of birth." }),
+        ...(dob && (dob === "invalid" || dob >= today || dob < "1900-01-01") && { dob: "Enter a real date of birth, e.g. 04 / 09 / 1986." }),
       }
     : {};
 
@@ -56,7 +60,7 @@ function PatientForm({ patient, onDone }: { patient: PatientDetail; onDone: () =
     e.preventDefault();
     setSubmitted(true);
     if (name.trim().length < 2) return document.getElementById("patient-name")?.focus();
-    if (dob && (dob >= today || dob < "1900-01-01")) return document.getElementById("patient-dob")?.focus();
+    if (dob && (dob === "invalid" || dob >= today || dob < "1900-01-01")) return document.getElementById(dateOfBirthFirstId("patient-dob"))?.focus();
     setPending(true);
     setError(null);
     try {
@@ -81,8 +85,7 @@ function PatientForm({ patient, onDone }: { patient: PatientDetail; onDone: () =
         <FieldError id="patient-name-error" message={errors.name} />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="patient-dob">Date of birth</Label>
-        <Input id="patient-dob" type="date" max={today} value={dob} onChange={(e) => setDob(e.currentTarget.value)} className="tabular sm:max-w-48" aria-invalid={errors.dob ? true : undefined} aria-describedby={errors.dob ? "patient-dob-error" : undefined} />
+        <DateOfBirthInput idPrefix="patient-dob" value={dobParts} onChange={setDobParts} errorId="patient-dob-error" invalid={Boolean(errors.dob)} autoCompleteOff />
         <FieldError id="patient-dob-error" message={errors.dob} />
       </div>
       <fieldset className="space-y-2">

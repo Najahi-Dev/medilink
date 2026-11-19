@@ -6,7 +6,7 @@ import { Building2, ChevronDown } from "lucide-react";
 import { cn } from "cn";
 import { SearchableSelect } from "@/components/forms/searchable-select";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -95,27 +95,25 @@ export function ReportFilters({
           <div className="grid grid-cols-2 gap-3 sm:w-[24rem]">
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="report-from">From</Label>
-              <Input
+              <DateField
                 key={`from-${range.startDate}`}
                 id="report-from"
-                type="date"
                 className="tabular"
                 defaultValue={range.startDate}
                 max={range.endDate}
-                onChange={(e) => e.currentTarget.value && update({ startDate: e.currentTarget.value })}
+                onValueChange={(value) => value && update({ startDate: value })}
               />
             </div>
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="report-to">To</Label>
-              <Input
+              <DateField
                 key={`to-${range.endDate}`}
                 id="report-to"
-                type="date"
                 className="tabular"
                 defaultValue={range.endDate}
                 min={range.startDate}
                 max={today}
-                onChange={(e) => e.currentTarget.value && update({ endDate: e.currentTarget.value })}
+                onValueChange={(value) => value && update({ endDate: value })}
               />
             </div>
           </div>

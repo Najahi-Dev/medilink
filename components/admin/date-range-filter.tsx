@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { cn } from "cn";
-import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 
@@ -32,11 +32,11 @@ export function DateRangeFilter({ from, to, idPrefix = "range", presets = [] }: 
       <div className="grid grid-cols-2 gap-3 sm:w-[24rem]">
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor={`${idPrefix}-from`}>From</Label>
-          <Input key={`f-${from}`} id={`${idPrefix}-from`} type="date" className="tabular" defaultValue={from} max={to} onChange={(e) => e.currentTarget.value && update({ from: e.currentTarget.value })} />
+          <DateField key={`f-${from}`} id={`${idPrefix}-from`} className="tabular" defaultValue={from} max={to} onValueChange={(value) => value && update({ from: value })} />
         </div>
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor={`${idPrefix}-to`}>To</Label>
-          <Input key={`t-${to}`} id={`${idPrefix}-to`} type="date" className="tabular" defaultValue={to} min={from} onChange={(e) => e.currentTarget.value && update({ to: e.currentTarget.value })} />
+          <DateField key={`t-${to}`} id={`${idPrefix}-to`} className="tabular" defaultValue={to} min={from} onValueChange={(value) => value && update({ to: value })} />
         </div>
       </div>
       {presets.length > 0 && (

@@ -16,8 +16,13 @@ export type AppointmentRow = {
   doctor: { id: string; name: string } | null;
   service: { id: string; name: string; price: number } | null;
   cancellation: { reason: string | null; requestedBy: "patient" | "doctor" | "clinic" | null } | null;
+  /** On list rows: the settled state of this appointment's payments. */
+  payment?: AppointmentPayment;
   createdAt: string;
 };
+
+export type PaymentState = "paid" | "unpaid" | "refunded";
+export type AppointmentPayment = { status: PaymentState; amount: number | null; currency: string | null; method: "cash" | "card" | "gateway" | null; paidAt: string | null };
 
 export type AppointmentsResponse = {
   items: AppointmentRow[];
@@ -35,4 +40,6 @@ export type AppointmentDetail = AppointmentRow & {
 };
 
 export const SOURCE_LABEL: Record<AppointmentRow["bookingSource"], string> = { online: "Online", reception: "Reception", phone: "Phone", walk_in: "Walk-in" };
+export const PAYMENT_LABEL: Record<PaymentState, string> = { paid: "Paid", unpaid: "Not paid", refunded: "Refunded" };
+export const PAYMENT_METHOD_LABEL: Record<NonNullable<AppointmentPayment["method"]>, string> = { cash: "Cash", card: "Card", gateway: "Online" };
 export const REQUESTED_BY: Record<string, string> = { patient: "Patient", doctor: "Doctor", clinic: "Clinic" };

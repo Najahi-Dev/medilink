@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Input } from "@/components/ui/input";
+import { TimeField } from "@/components/forms/date-time-picker";
 import { formatDayOfWeek } from "@/lib/format";
 import type { OpeningHour } from "./types";
 
@@ -44,22 +44,20 @@ export function OpeningHoursEditor({
               </label>
               {open ? (
                 <div className="flex flex-1 items-center gap-2">
-                  <Input
-                    type="time"
+                  <TimeField
                     aria-label={`${day} opening time`}
                     value={row.open}
-                    onChange={(e) => update(row.dayOfWeek, { open: e.currentTarget.value })}
+                    onValueChange={(value) => update(row.dayOfWeek, { open: value })}
                     aria-invalid={invalid || undefined}
                     className={cn("tabular min-w-0 flex-1 sm:max-w-36")}
                   />
                   <span className="text-muted-foreground" aria-hidden>
                     to
                   </span>
-                  <Input
-                    type="time"
+                  <TimeField
                     aria-label={`${day} closing time`}
                     value={row.close}
-                    onChange={(e) => update(row.dayOfWeek, { close: e.currentTarget.value })}
+                    onValueChange={(value) => update(row.dayOfWeek, { close: value })}
                     aria-invalid={invalid || undefined}
                     className="tabular min-w-0 flex-1 sm:max-w-36"
                   />
