@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { WeeklySchedule, type WeeklyAvailability } from "@/components/doctor/availability/weekly-schedule";
+import { BlockTimeForm } from "@/components/doctor/availability/block-time-form";
 import { PageHeader } from "@/components/page-parts";
 import { requireRole } from "@/lib/auth/session";
 import { apiGet } from "@/lib/backend/api";
@@ -34,6 +35,7 @@ export default async function AvailabilityPage() {
         description="Set when patients can book you, and block time for leave or other commitments."
       />
       <WeeklySchedule initial={result.body.data} />
+      <BlockTimeForm today={result.body.data.today} />
     </div>
   );
 }

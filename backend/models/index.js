@@ -170,6 +170,7 @@ const doctorAvailabilitySchema = new Schema(
     effectiveFrom: Date,
     effectiveTo: Date,
     reason: String,
+    note: String,
     isActive: { type: Boolean, default: true },
   },
   timestamps,

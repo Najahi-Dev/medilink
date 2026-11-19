@@ -45,6 +45,21 @@ router.put(
   validate,
   appointments.saveMyWeeklyAvailability,
 );
+router.post(
+  "/availability/time-off/mine",
+  [...protectedRoute, authorize("doctor"), clinicScope],
+  permit("schedules.manage"),
+  body("allDay").isBoolean().toBoolean(),
+  body("startDate").matches(/^\d{4}-\d{2}-\d{2}$/),
+  body("endDate").matches(/^\d{4}-\d{2}-\d{2}$/),
+  body("startTime").if((_value, { req }) => req.body.allDay === false || req.body.allDay === "false").matches(/^([01]\d|2[0-3]):[0-5]\d$/),
+  body("endTime").if((_value, { req }) => req.body.allDay === false || req.body.allDay === "false").matches(/^([01]\d|2[0-3]):[0-5]\d$/),
+  body("reason").isString().trim().isLength({ min: 1, max: 200 }),
+  body("note").optional().isString().trim().isLength({ max: 160 }),
+  body("action").optional().isIn(["block_notify", "block_cancel"]),
+  validate,
+  appointments.blockMyTime,
+);
 router.post("/availability/block", scheduleManager, permit("schedules.manage"), appointments.validators.block, validate, appointments.blockDoctorTime);
 router.post("/availability/generate-slots", scheduleAdmin, permit("schedules.manage"), appointments.validators.generate, validate, appointments.generateSlots);
 router.get("/availability/:doctorId/conflicts", scheduleManager, permit("schedules.manage"), param("doctorId").isMongoId(), query("startDate").isISO8601(), query("endDate").isISO8601(), validate, appointments.availabilityConflicts);

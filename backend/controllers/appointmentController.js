@@ -18,7 +18,7 @@ const { runInBackground } = require("../services/notificationService");
 const { applyTimeOff } = require("../services/scheduleService");
 const { qrFor } = require("../services/scanService");
 const { generateSlotsForDoctor, ensureRollingSlotsForDoctor } = require("../services/slotService");
-const { parseTime, toDateWithMinutes, overlaps, clinicOpen } = require("../utils/schedule");
+const { parseTime, toDateWithMinutes, overlaps, clinicOpen, clinicToday } = require("../utils/schedule");
 
 // ASSUMPTION: Date range inputs are clinic calendar dates; weekly clock times use the clinic timezone.
 // ASSUMPTION: Clinics without configured opening hours are treated as open every day.
@@ -188,16 +188,82 @@ exports.myWeeklyAvailability = asyncHandler(async (req, res) => {
     Clinic.findById(req.clinicId).select("name timezone").lean(),
     DoctorAvailability.find({ doctorId: doctor._id, type: "weekly", isActive: true }).sort({ dayOfWeek: 1, startTime: 1 }).lean(),
   ]);
+  const timezone = clinic?.timezone || "UTC";
   return response(res, 200, "Weekly availability retrieved", {
     doctorId: String(doctor._id),
     clinicName: clinic?.name ?? null,
-    timezone: clinic?.timezone || "UTC",
+    timezone,
+    today: clinicToday(timezone).toISOString().slice(0, 10),
     slotMinutes: doctor.consultationDurationMinutes || 30,
     rules: rules.map((rule) => ({
       dayOfWeek: rule.dayOfWeek,
       startTime: rule.startTime,
       endTime: rule.endTime,
     })),
+  });
+});
+
+exports.blockMyTime = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true });
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const clinic = await Clinic.findById(req.clinicId).lean();
+  if (!clinic) throw new AppError("Clinic not found", 404);
+  const timezone = clinic.timezone || "UTC";
+  const { startDate, endDate, allDay } = req.body;
+  if (endDate < startDate) throw new AppError("The end date must be on or after the start date", 422, "INVALID_RANGE");
+
+  const startMinutes = allDay ? 0 : parseTime(req.body.startTime);
+  const startAt = toDateWithMinutes(new Date(`${startDate}T00:00:00Z`), startMinutes, timezone);
+  const dayAfterEnd = new Date(`${endDate}T00:00:00Z`);
+  dayAfterEnd.setUTCDate(dayAfterEnd.getUTCDate() + 1);
+  const endAt = allDay
+    ? toDateWithMinutes(dayAfterEnd, 0, timezone)
+    : toDateWithMinutes(new Date(`${endDate}T00:00:00Z`), parseTime(req.body.endTime), timezone);
+
+  if (endAt <= startAt) throw new AppError("The end must be after the start", 422, "INVALID_RANGE");
+  if (endAt <= new Date()) throw new AppError("Choose time that hasn't ended yet", 422, "INVALID_RANGE");
+  if (endAt - startAt > 92 * 86_400_000) throw new AppError("Block time for 3 months or less at a time", 422, "INVALID_RANGE");
+
+  let cancelled = 0;
+  let action = req.body.action;
+  if (action === "block_cancel") {
+    const clashing = await Appointment.find({
+      doctorId: doctor._id,
+      startsAt: { $lt: endAt },
+      endsAt: { $gt: startAt },
+      status: { $in: ["pending", "confirmed", "arrived"] },
+    }).select("_id").lean();
+    for (const appointment of clashing) {
+      await cancelAppointment({
+        appointmentId: appointment._id,
+        actor: req.user,
+        reason: req.body.reason ? `The doctor is unavailable: ${req.body.reason}` : "The doctor is unavailable",
+        clinicId: req.clinicId,
+        enforcePolicy: false,
+      });
+    }
+    cancelled = clashing.length;
+    action = undefined;
+  }
+
+  const leaveReasons = new Set(["Annual leave", "Sick leave", "Conference", "Training"]);
+  const type = leaveReasons.has(req.body.reason) ? "leave" : "block";
+  const result = await applyTimeOff({
+    req,
+    doctor,
+    type,
+    startAt,
+    endAt,
+    reason: req.body.reason,
+    note: req.body.note,
+    action,
+  });
+  return response(res, 201, cancelled ? "Time blocked and the clashing appointments cancelled" : result.affectedAppointments.length ? "Time blocked and the patients told" : "Time blocked", {
+    id: result.block?._id,
+    startAt,
+    endAt,
+    cancelled,
+    notified: action === "block_notify" ? result.affectedAppointments.length : 0,
   });
 });
 

@@ -20,6 +20,7 @@ export type WeeklyAvailability = {
   doctorId: string;
   clinicName: string | null;
   timezone: string;
+  today: string;
   slotMinutes: number;
   rules: WeeklyRule[];
 };

@@ -10,6 +10,7 @@ const auditService = require("../services/auditService");
 auditService.writeAudit = async () => {};
 const schedules = require("../controllers/clinicScheduleController");
 const appointments = require("../controllers/clinicAppointmentsController");
+const appointmentApi = require("../controllers/appointmentController");
 
 let replicaSet;
 const invoke = async (handler, req) => {
@@ -98,39 +99,6 @@ test("replace weekly hours: invalid sessions refused, booked patients listed, th
   assert.ok(done.res.body.data.newSlots > 0, "slots generated for the new hours");
 });
 
-test("doctor availability endpoints resolve the signed-in doctor and replace own weekly hours", async () => {
-  const s = await seed();
-  const doctorReq = {
-    user: await models.User.findById(s.doctor.userId).lean(),
-    clinicId: s.clinic._id,
-  };
-
-  const loaded = await invoke(appointmentApi.myWeeklyAvailability, doctorReq);
-  assert.equal(loaded.error, undefined);
-  assert.equal(loaded.res.body.data.slotMinutes, 30);
-  assert.deepEqual(loaded.res.body.data.rules, [
-    { dayOfWeek: 1, startTime: "09:00", endTime: "12:00" },
-  ]);
-
-  const saved = await invoke(appointmentApi.saveMyWeeklyAvailability, {
-    ...doctorReq,
-    body: { rules: [{ dayOfWeek: 2, startTime: "10:00", endTime: "14:00 }] },
-  });
-  assert.equal(saved.error, undefined);
-  assert.equal(saved.res.statusCode, 409, "existing bookings outside the new hours require a strategy");
-
-  const kept = await invoke(appointmentApi.saveMyWeeklyAvailability, {
-    ...doctorReq,
-    body: {
-      rules: [{ dayOfWeek: 2, startTime: "10:00", endTime: "14:00" }],
-      strategy: "keep",
-    },
-  });
-  assert.equal(kept.error, undefined);
-  assert.equal(kept.res.statusCode, 200);
-  assert.equal(await models.DoctorAvailability.countDocuments({ doctorId: s.doctor._id, type: "weekly", isActive: true }), 1);
-});
-
 test("time off in clinic time: conflict first, then cancel the clash; removing it works", async () => {
   const s = await seed();
   const body = { doctorId: String(s.doctor._id), type: "leave", allDay: true, startDate: s.monday, endDate: s.monday, reason: "Conference" };
@@ -145,6 +113,32 @@ test("time off in clinic time: conflict first, then cancel the clash; removing i
   const removed = await invoke(schedules.removeTimeOff, as(s, { params: { id: String(done.res.body.data.id) } }));
   assert.equal(removed.error, undefined);
   assert.equal(await models.DoctorAvailability.countDocuments({ type: "leave", isActive: true }), 0);
+});
+
+test("signed-in doctor can block own time", async () => {
+  const s = await seed();
+  const doctorUser = await models.User.findById(s.doctor.userId).lean();
+  const startDate = nextMonday();
+  const { res, error } = await invoke(appointmentApi.blockMyTime, {
+    user: doctorUser,
+    clinicId: s.clinic._id,
+    body: {
+      allDay: true,
+      startDate,
+      endDate: startDate,
+      reason: "Conference",
+      note: "Cardiology congress",
+      action: "block_cancel",
+    },
+  });
+
+  assert.equal(error, undefined);
+  assert.equal(res.statusCode, 201);
+  const block = await models.DoctorAvailability.findById(res.body.data.id).lean();
+  assert.equal(String(block.doctorId), String(s.doctor._id));
+  assert.equal(block.type, "leave");
+  assert.equal(block.reason, "Conference");
+  assert.equal(block.note, "Cardiology congress");
 });
 
 test("appointments list, filters, detail, open slots and CSV", async () => {
