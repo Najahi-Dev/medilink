@@ -10,6 +10,7 @@ const auditService = require("../services/auditService");
 auditService.writeAudit = async () => {};
 const schedules = require("../controllers/clinicScheduleController");
 const appointments = require("../controllers/clinicAppointmentsController");
+const appointmentApi = require("../controllers/appointmentController");
 
 let replicaSet;
 const invoke = async (handler, req) => {
@@ -112,6 +113,41 @@ test("time off in clinic time: conflict first, then cancel the clash; removing i
   const removed = await invoke(schedules.removeTimeOff, as(s, { params: { id: String(done.res.body.data.id) } }));
   assert.equal(removed.error, undefined);
   assert.equal(await models.DoctorAvailability.countDocuments({ type: "leave", isActive: true }), 0);
+});
+
+test("signed-in doctor can block own time", async () => {
+  const s = await seed();
+  const doctorUser = await models.User.findById(s.doctor.userId).lean();
+  const startDate = nextMonday();
+  const { res, error } = await invoke(appointmentApi.blockMyTime, {
+    user: doctorUser,
+    clinicId: s.clinic._id,
+    body: {
+      allDay: true,
+      startDate,
+      endDate: startDate,
+      reason: "Conference",
+      note: "Cardiology congress",
+      action: "block_cancel",
+    },
+  });
+
+  assert.equal(error, undefined);
+  assert.equal(res.statusCode, 201);
+  const block = await models.DoctorAvailability.findById(res.body.data.id).lean();
+  assert.equal(String(block.doctorId), String(s.doctor._id));
+  assert.equal(block.type, "leave");
+  assert.equal(block.reason, "Conference");
+  assert.equal(block.note, "Cardiology congress");
+
+  const removed = await invoke(appointmentApi.removeMyTimeOff, {
+    user: doctorUser,
+    clinicId: s.clinic._id,
+    params: { id: String(block._id) },
+  });
+  assert.equal(removed.error, undefined);
+  assert.equal(removed.res.statusCode, 200);
+  assert.equal(await models.DoctorAvailability.countDocuments({ _id: block._id, isActive: true }), 0);
 });
 
 test("appointments list, filters, detail, open slots and CSV", async () => {

@@ -35,7 +35,7 @@ const summarise = (appointments) => appointments.map((appointment) => ({
 /**
  * @returns {Promise<{ outcome: "created" | "cancelled", block?: object, affectedAppointments: object[] }>}
  */
-const applyTimeOff = async ({ req, doctor, type = "block", startAt, endAt, reason, action }) => {
+const applyTimeOff = async ({ req, doctor, type = "block", startAt, endAt, reason, note, action }) => {
   const start = new Date(startAt);
   const end = new Date(endAt);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) {
@@ -63,6 +63,7 @@ const applyTimeOff = async ({ req, doctor, type = "block", startAt, endAt, reaso
     startAt: start,
     endAt: end,
     reason,
+    note,
   });
   // Close every free or held slot in the period so nobody can book it from now on.
   await TimeSlot.updateMany(

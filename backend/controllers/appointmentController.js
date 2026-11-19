@@ -7,6 +7,7 @@ const {
   TimeSlot,
   DoctorAvailability,
   Appointment,
+  ConsultationRecord,
 } = require("../models");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
@@ -18,7 +19,7 @@ const { runInBackground } = require("../services/notificationService");
 const { applyTimeOff } = require("../services/scheduleService");
 const { qrFor } = require("../services/scanService");
 const { generateSlotsForDoctor, ensureRollingSlotsForDoctor } = require("../services/slotService");
-const { parseTime, toDateWithMinutes, overlaps, clinicOpen } = require("../utils/schedule");
+const { parseTime, toDateWithMinutes, overlaps, clinicOpen, clinicToday } = require("../utils/schedule");
 
 // ASSUMPTION: Date range inputs are clinic calendar dates; weekly clock times use the clinic timezone.
 // ASSUMPTION: Clinics without configured opening hours are treated as open every day.
@@ -179,6 +180,150 @@ exports.listAvailability = asyncHandler(async (req, res) => {
   return response(res, 200, "Availability retrieved", { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
 
+// Doctor portal: own weekly availability and basic schedule settings. Doctors never choose their
+// Mongo doctorId; it is resolved from the signed-in user and clinic scope.
+exports.myWeeklyAvailability = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true }).lean();
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const [clinic, rules, blocked] = await Promise.all([
+    Clinic.findById(req.clinicId).select("name timezone").lean(),
+    DoctorAvailability.find({ doctorId: doctor._id, type: "weekly", isActive: true }).sort({ dayOfWeek: 1, startTime: 1 }).lean(),
+    DoctorAvailability.find({
+      doctorId: doctor._id,
+      clinicId: req.clinicId,
+      type: { $in: ["leave", "block"] },
+      isActive: true,
+      endAt: { $gt: new Date() },
+    }).sort({ startAt: 1 }).lean(),
+  ]);
+  const timezone = clinic?.timezone || "UTC";
+  return response(res, 200, "Weekly availability retrieved", {
+    doctorId: String(doctor._id),
+    clinicName: clinic?.name ?? null,
+    timezone,
+    today: clinicToday(timezone).toISOString().slice(0, 10),
+    slotMinutes: doctor.consultationDurationMinutes || 30,
+    rules: rules.map((rule) => ({
+      dayOfWeek: rule.dayOfWeek,
+      startTime: rule.startTime,
+      endTime: rule.endTime,
+    })),
+    blocked: blocked.map((block) => ({
+      id: String(block._id),
+      type: block.type,
+      startAt: block.startAt,
+      endAt: block.endAt,
+      reason: block.reason || (block.type === "leave" ? "Leave" : "Blocked time"),
+      note: block.note || null,
+    })),
+  });
+});
+
+exports.blockMyTime = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true });
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const clinic = await Clinic.findById(req.clinicId).lean();
+  if (!clinic) throw new AppError("Clinic not found", 404);
+  const timezone = clinic.timezone || "UTC";
+  const { startDate, endDate, allDay } = req.body;
+  if (endDate < startDate) throw new AppError("The end date must be on or after the start date", 422, "INVALID_RANGE");
+
+  const startMinutes = allDay ? 0 : parseTime(req.body.startTime);
+  const startAt = toDateWithMinutes(new Date(`${startDate}T00:00:00Z`), startMinutes, timezone);
+  const dayAfterEnd = new Date(`${endDate}T00:00:00Z`);
+  dayAfterEnd.setUTCDate(dayAfterEnd.getUTCDate() + 1);
+  const endAt = allDay
+    ? toDateWithMinutes(dayAfterEnd, 0, timezone)
+    : toDateWithMinutes(new Date(`${endDate}T00:00:00Z`), parseTime(req.body.endTime), timezone);
+
+  if (endAt <= startAt) throw new AppError("The end must be after the start", 422, "INVALID_RANGE");
+  if (endAt <= new Date()) throw new AppError("Choose time that hasn't ended yet", 422, "INVALID_RANGE");
+  if (endAt - startAt > 92 * 86_400_000) throw new AppError("Block time for 3 months or less at a time", 422, "INVALID_RANGE");
+
+  let cancelled = 0;
+  let action = req.body.action;
+  if (action === "block_cancel") {
+    const clashing = await Appointment.find({
+      doctorId: doctor._id,
+      startsAt: { $lt: endAt },
+      endsAt: { $gt: startAt },
+      status: { $in: ["pending", "confirmed", "arrived"] },
+    }).select("_id").lean();
+    for (const appointment of clashing) {
+      await cancelAppointment({
+        appointmentId: appointment._id,
+        actor: req.user,
+        reason: req.body.reason ? `The doctor is unavailable: ${req.body.reason}` : "The doctor is unavailable",
+        clinicId: req.clinicId,
+        enforcePolicy: false,
+      });
+    }
+    cancelled = clashing.length;
+    action = undefined;
+  }
+
+  const leaveReasons = new Set(["Annual leave", "Sick leave", "Conference", "Training"]);
+  const type = leaveReasons.has(req.body.reason) ? "leave" : "block";
+  const result = await applyTimeOff({
+    req,
+    doctor,
+    type,
+    startAt,
+    endAt,
+    reason: req.body.reason,
+    note: req.body.note,
+    action,
+  });
+  return response(res, 201, cancelled ? "Time blocked and the clashing appointments cancelled" : result.affectedAppointments.length ? "Time blocked and the patients told" : "Time blocked", {
+    id: result.block?._id,
+    startAt,
+    endAt,
+    cancelled,
+    notified: action === "block_notify" ? result.affectedAppointments.length : 0,
+  });
+});
+
+exports.removeMyTimeOff = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true }).lean();
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const block = await DoctorAvailability.findOne({
+    _id: req.params.id,
+    doctorId: doctor._id,
+    clinicId: req.clinicId,
+    type: { $in: ["leave", "block"] },
+    isActive: true,
+  });
+  if (!block) throw new AppError("Blocked period not found", 404);
+
+  block.isActive = false;
+  await block.save();
+  await TimeSlot.deleteMany({
+    doctorId: block.doctorId,
+    startsAt: { $lt: block.endAt, $gt: new Date() },
+    endsAt: { $gt: block.startAt },
+    status: "blocked",
+  });
+  await ensureRollingSlotsForDoctor(doctor);
+  await writeAudit(req, {
+    action: "schedule.time_off.removed",
+    entity: "DoctorAvailability",
+    entityId: block._id,
+    clinicId: req.clinicId,
+    before: block,
+  });
+  return response(res, 200, "Blocked period removed", { id: block._id });
+});
+
+// Reuse the clinic schedule controller's replacement implementation so the doctor portal gets the
+// same clinic-hours validation, conflict handling, slot regeneration and audit trail.
+exports.saveMyWeeklyAvailability = asyncHandler(async (req, res, next) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true }).select("_id").lean();
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  req.params.doctorId = String(doctor._id);
+  const clinicSchedules = require("./clinicScheduleController");
+  await clinicSchedules.saveWeekly(req, res, next);
+});
+
 exports.holdSlot = asyncHandler(async (req, res) => {
   const slot = await getDoctorSlot(req.body.slotId, req);
   const held = await holdSlot({ slotId: slot._id, userId: req.user._id, clinicId: req.clinicId });
@@ -300,6 +445,7 @@ exports.doctorAppointments = asyncHandler(async (req, res) => {
   if (!doctor) throw new AppError("Doctor profile not found", 403);
   const filter = { doctorId: doctor._id, clinicId: doctor.clinicId };
   if (req.query.status) filter.status = req.query.status;
+  if (req.query.consultationType) filter.consultationType = req.query.consultationType;
   if (req.query.startDate || req.query.endDate) {
     filter.startsAt = {
       ...(req.query.startDate ? { $gte: new Date(req.query.startDate) } : {}),
@@ -327,6 +473,26 @@ exports.doctorAppointments = asyncHandler(async (req, res) => {
   return response(res, 200, "Doctor appointments retrieved", {
     items,
     pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+  });
+});
+
+exports.doctorAppointmentDetail = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, isActive: true }).select("_id clinicId");
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const appointment = await Appointment.findOne({
+    _id: req.params.id,
+    doctorId: doctor._id,
+    clinicId: doctor.clinicId,
+  })
+    .populate("patientId", "name patientId mobile email")
+    .populate("clinicId", "name address")
+    .populate("serviceId", "name")
+    .lean();
+  if (!appointment) throw new AppError("Appointment not found", 404);
+  const consultation = await ConsultationRecord.findOne({ appointmentId: appointment._id }).lean();
+  return response(res, 200, "Doctor appointment retrieved", {
+    appointment,
+    consultation,
   });
 });
 
@@ -552,6 +718,7 @@ exports.validators = {
   cancel: [body("reason").trim().isLength({ min: 3, max: 1000 }), body("requestedBy").optional().isIn(["patient", "clinic"])],
   doctorAppointments: [
     query("status").optional().isIn(["pending", "confirmed", "arrived", "in_progress", "completed", "cancelled", "no_show", "rescheduled"]),
+    query("consultationType").optional().isIn(["in_person", "online"]),
     query("startDate").optional().isISO8601(),
     query("endDate").optional().isISO8601(),
     query("patientSearch").optional().trim().isLength({ max: 120 }),

@@ -18,7 +18,7 @@ export class ApiError extends Error {
 }
 
 const isAuthRoute = (path: string) => path.startsWith("/api/auth/");
-
+ 
 export async function apiFetch<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, headers, ...rest } = init;
   let res: Response;
