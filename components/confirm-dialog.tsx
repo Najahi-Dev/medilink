@@ -16,6 +16,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError } from "@/lib/api/client";
 
@@ -34,6 +36,7 @@ export function ConfirmDialog({
   tone = "default",
   icon: Icon = CircleAlert,
   onConfirm,
+  requireText,
   children,
 }: {
   /** The element that opens the dialog, e.g. <Button variant="destructive">…</Button>. */
@@ -45,14 +48,22 @@ export function ConfirmDialog({
   tone?: "default" | "destructive";
   icon?: LucideIcon;
   onConfirm: () => void | Promise<void>;
+  /**
+   * For high-impact actions (deactivate a clinic): the user must type this text exactly before the
+   * confirm button works (screen S3).
+   */
+  requireText?: string;
   /** Optional extra content, e.g. a summary of what will change. */
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const confirmed = !requireText || typed.trim() === requireText;
 
   async function confirm() {
+    if (!confirmed) return;
     setPending(true);
     setError(null);
     try {
@@ -71,7 +82,10 @@ export function ConfirmDialog({
       onOpenChange={(next) => {
         if (pending) return;
         setOpen(next);
-        if (!next) setError(null);
+        if (!next) {
+          setError(null);
+          setTyped("");
+        }
       }}
     >
       <AlertDialogTrigger render={trigger} />
@@ -86,6 +100,22 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {children}
+        {requireText && (
+          <div className="space-y-2">
+            <Label htmlFor="confirm-dialog-text">
+              Type <span className="font-mono font-semibold break-all">{requireText}</span> to confirm
+            </Label>
+            <Input
+              id="confirm-dialog-text"
+              value={typed}
+              onChange={(e) => setTyped(e.currentTarget.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              disabled={pending}
+            />
+          </div>
+        )}
         <div aria-live="polite">
           {error && (
             <Alert variant="error">
@@ -99,7 +129,7 @@ export function ConfirmDialog({
           <AlertDialogAction
             variant={tone === "destructive" ? "destructive" : "default"}
             onClick={confirm}
-            disabled={pending}
+            disabled={pending || !confirmed}
             aria-busy={pending || undefined}
             className="disabled:opacity-100"
           >

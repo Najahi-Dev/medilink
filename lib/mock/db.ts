@@ -1,5 +1,5 @@
 import "server-only";
-import { hashPassword } from "@/lib/auth/password";
+import { io } from "next/cache";
 import type {
   Appointment,
   AppointmentStatus,
@@ -16,9 +16,9 @@ import type {
 // layer (lib/services/*) is the only code that reads it, so swapping it out touches nothing else.
 // Seeded lazily on first use, relative to the current time, so "today" always has appointments.
 
-export const DEMO_PASSWORD = "Medilink@123";
 
-export type StoredUser = User & { passwordHash: string };
+// Sign-in now goes through the backend; these users only own the mock dashboard data.
+export type StoredUser = User;
 
 export type MockDb = {
   users: StoredUser[];
@@ -33,7 +33,10 @@ export type MockDb = {
 
 const g = globalThis as typeof globalThis & { __mlDb?: Promise<MockDb> };
 
-export function getDb(): Promise<MockDb> {
+export async function getDb(): Promise<MockDb> {
+  // The sample data is built relative to "now". io() tells Next.js (Cache Components) that this
+  // needs a real request, so the clock is never read while prerendering.
+  await io();
   return (g.__mlDb ??= seed(Date.now()));
 }
 
@@ -41,7 +44,6 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6] as const;
 
 async function seed(now: number): Promise<MockDb> {
   const created = new Date(now - 90 * 864e5).toISOString();
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   const clinics: Clinic[] = [
     {
@@ -83,7 +85,6 @@ async function seed(now: number): Promise<MockDb> {
     mfaMethod: "email",
     mustChangePassword: false,
     createdAt: created,
-    passwordHash,
     ...extra,
   });
 

@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Purpose: Super-admin clinic list with admins, active doctors, upcoming appointments and the city filter list (filters: search, status, city, sortBy, sortOrder)
+  Access: Super admin
+url: "{{baseUrl}}/clinics/summary?page=1&limit=20&sortBy=name&sortOrder=asc"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{superAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload.success).to.eql(true);pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+      if(payload.data&&payload.data.items&&payload.data.items[0])pm.environment.set('clinicId',payload.data.items[0]._id);
+    language: text/javascript
+order: 900

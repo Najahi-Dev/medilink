@@ -1,64 +1,124 @@
 import type { Metadata } from "next";
-import { Bell, CalendarCheck, CalendarDays, CalendarX2, UserCheck } from "lucide-react";
-import { AppointmentCard } from "@/components/appointment-card";
-import { EmptyState, PageHeader, Section, StatTile } from "@/components/page-parts";
+import Link from "next/link";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  CalendarX,
+  Hourglass,
+  Users,
+} from "lucide-react";
+import { ActivityFeed, type DoctorActivity } from "@/components/doctor/dashboard/activity-feed";
+import { MiniCalendarCard } from "@/components/doctor/dashboard/mini-calendar-card";
+import { TodaySchedule } from "@/components/doctor/dashboard/today-schedule";
+import { WeeklyAppointmentsChart } from "@/components/doctor/dashboard/weekly-appointments-chart";
+import { EmptyState, PageHeader, StatTile } from "@/components/page-parts";
+import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/session";
-import { formatLongDate } from "@/lib/format";
-import { listAppointments } from "@/lib/services/appointments";
-import { listNotifications } from "@/lib/services/dashboard";
+import { apiGet, type Paginated } from "@/lib/backend/api";
+import { formatDayKeyLong, formatCount } from "@/lib/format";
+import { cn } from "cn";
 
-export const metadata: Metadata = { title: "Today — MediLink" };
+export const metadata: Metadata = { title: "Today - MediLink" };
+export const instant = false;
+
+export type DashboardAppointment = {
+  _id: string;
+  bookingReference: string | null;
+  startsAt: string;
+  endsAt: string | null;
+  consultationType: "in_person" | "online";
+  reason: string | null;
+  status: "pending" | "confirmed" | "arrived" | "in_progress" | "completed" | "cancelled" | "no_show" | "rescheduled";
+  patientId: { name: string; patientId: string | null } | null;
+  serviceId: { name: string } | null;
+};
+
+const dateKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export default async function DoctorHome() {
   const user = await requireRole("doctor");
-  const [today, upcoming, changes] = await Promise.all([
-    listAppointments(user, { range: "today" }),
-    listAppointments(user, { range: "upcoming" }),
-    listNotifications(user, { unreadOnly: true }),
+  const [appointmentsResult, activityResult] = await Promise.all([
+    apiGet<{ items: DashboardAppointment[]; pagination: Paginated<DashboardAppointment>["pagination"] }>(
+      "appointments/doctor/mine?page=1&limit=100&sortBy=startsAt&sortOrder=asc",
+    ),
+    apiGet<Paginated<DoctorActivity>>("notifications?unread=true&limit=6&sortBy=createdAt&sortOrder=desc"),
   ]);
-  const active = today.filter((a) => a.status !== "cancelled" && a.status !== "no_show");
+
+  const appointments = appointmentsResult.ok ? appointmentsResult.body.data.items : [];
+  const activity = activityResult.ok ? activityResult.body.data.items : [];
+  const todayKey = dateKey(new Date());
+
+  const startOfWeek = new Date();
+  const mondayOffset = (startOfWeek.getDay() + 6) % 7;
+  startOfWeek.setDate(startOfWeek.getDate() - mondayOffset);
+  startOfWeek.setHours(0, 0, 0, 0);
+  const endOfWeek = new Date(startOfWeek);
+  endOfWeek.setDate(endOfWeek.getDate() + 7);
+
+  const today = appointments.filter((appointment) => appointment.startsAt.slice(0, 10) === todayKey);
+  const todayActive = today.filter((appointment) => !["cancelled", "no_show"].includes(appointment.status));
+  const upcomingWeek = appointments.filter((appointment) => {
+    const startsAt = new Date(appointment.startsAt);
+    return startsAt >= startOfWeek && startsAt < endOfWeek && ["pending", "confirmed", "arrived", "in_progress"].includes(appointment.status);
+  }).length;
+  const pending = appointments.filter((appointment) =>
+    appointment.status === "pending" && appointment.startsAt.slice(0, 10) >= todayKey,
+  ).length;
+  const cancellations = appointments.filter((appointment) => {
+    const startsAt = new Date(appointment.startsAt);
+    return startsAt >= startOfWeek && startsAt < endOfWeek && ["cancelled", "no_show"].includes(appointment.status);
+  }).length;
 
   return (
-    <div className="space-y-8">
-      <PageHeader title="Today" description={<span className="tabular">{formatLongDate(new Date())}</span>} />
+    <div className="space-y-6">
+      <PageHeader
+        title={`Good morning, ${user.name}`}
+        description={<span className="tabular">{formatDayKeyLong(todayKey)} · {formatCount(todayActive.length)} patients today</span>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link href="/doctor/availability" className={cn(buttonVariants({ variant: "outline" }))}>
+              <CalendarClock aria-hidden />
+              Availability
+            </Link>
+            <Link href="/doctor/appointments" className={cn(buttonVariants({ variant: "default" }))}>
+              <CalendarDays aria-hidden />
+              All appointments
+            </Link>
+          </div>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatTile label="Today" value={active.length} icon={CalendarDays} />
-        <StatTile label="Checked in" value={today.filter((a) => a.status === "arrived").length} icon={UserCheck} />
-        <StatTile label="Upcoming" value={upcoming.length} icon={CalendarCheck} />
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatTile label="Today" value={todayActive.length} icon={Users} hint={`${formatCount(today.length)} booked appointments`} />
+        <StatTile label="Upcoming this week" value={upcomingWeek} icon={CalendarDays} />
+        <StatTile label="Pending confirmations" value={pending} icon={Hourglass} />
+        <StatTile label="Cancellations this week" value={cancellations} icon={CalendarX} />
       </div>
 
-      <Section title="Today's appointments">
-        {today.length ? (
-          <ul className="space-y-3">
-            {today.map((a) => (
-              <li key={a.id}>
-                <AppointmentCard appointment={a} perspective="staff" showDate={false} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState icon={CalendarX2} title="No appointments today." />
-        )}
-      </Section>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <div className="min-w-0 space-y-6">
+          {appointmentsResult.ok ? (
+            <TodaySchedule appointments={appointments.filter((appointment) => appointment.startsAt.slice(0, 10) === todayKey)} />
+          ) : (
+            <EmptyState icon={CalendarCheck} title="Couldn't load today's appointments." />
+          )}
+          <WeeklyAppointmentsChart appointments={appointments} todayKey={todayKey} />
+        </div>
 
-      <Section title="New bookings and changes">
-        {changes.length ? (
-          <ul className="divide-y rounded-xl border bg-card">
-            {changes.map((n) => (
-              <li key={n.id} className="flex gap-3 p-4">
-                <Bell className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
-                <div className="min-w-0">
-                  <p className="font-medium">{n.title}</p>
-                  <p className="text-sm text-muted-foreground">{n.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState icon={Bell} title="No new bookings or changes." />
-        )}
-      </Section>
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-1">
+          <MiniCalendarCard appointments={appointments} />
+          {activity.length ? (
+            <ActivityFeed items={activity} />
+          ) : (
+            <section className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <h2 className="text-base font-semibold">Recent activity</h2>
+              <EmptyState icon={CalendarCheck} title="No new bookings or changes." />
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

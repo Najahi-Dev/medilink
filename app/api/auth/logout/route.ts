@@ -1,22 +1,23 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { backendFetch } from "@/lib/backend/server";
+import { badOrigin, isSameOrigin, ok } from "@/lib/auth/bff";
 import { COOKIE } from "@/lib/auth/config";
-import { isSameOrigin, jsonError } from "@/lib/auth/http";
-import { verifyAccessToken, verifyRefreshToken } from "@/lib/auth/jwt";
-import { clearAuthCookies } from "@/lib/auth/session";
-import { revokeSession } from "@/lib/auth/session-store";
+import { clearSessionCookies } from "@/lib/auth/cookies";
+import { refreshWithBackend } from "@/lib/auth/refresh";
 
-// Revokes the session server-side (so a stolen refresh token stops working) and clears cookies.
+// Sign out: revoke the session on the backend (so a stolen refresh token stops working) and clear
+// the cookies. Always clears cookies, even if the backend can't be reached.
 export async function POST(req: NextRequest) {
-  if (!isSameOrigin(req)) return jsonError(403, "bad_origin", "Request blocked.");
-
-  const [refresh, access] = await Promise.all([
-    verifyRefreshToken(req.cookies.get(COOKIE.refresh)?.value),
-    verifyAccessToken(req.cookies.get(COOKIE.access)?.value),
-  ]);
-  const sid = refresh?.sid ?? access?.sid;
-  if (sid) revokeSession(sid);
-
-  const res = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-  clearAuthCookies(res);
+  if (!isSameOrigin(req)) return badOrigin();
+  let token = req.cookies.get(COOKIE.access)?.value;
+  const refreshToken = req.cookies.get(COOKIE.refresh)?.value;
+  if (!token && refreshToken) {
+    // Access token already expired: refresh once so the backend can revoke the session.
+    const refreshed = await refreshWithBackend(refreshToken, req);
+    if (refreshed.ok) token = refreshed.body.data.accessToken;
+  }
+  if (token) await backendFetch("auth/logout", { method: "POST", token, from: req });
+  const res = ok();
+  clearSessionCookies(res);
   return res;
 }

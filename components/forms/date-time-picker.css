@@ -1,0 +1,50 @@
+/* flatpickr, themed with the app tokens so it follows light
+   and dark mode. `:root` raises specificity above flatpickr's own stylesheet. */
+:root .flatpickr-calendar {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 30px -12px rgb(15 23 42 / 0.25);
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+:root .flatpickr-calendar.arrowTop::before,
+:root .flatpickr-calendar.arrowTop::after { border-bottom-color: var(--border); }
+:root .flatpickr-calendar.arrowBottom::before,
+:root .flatpickr-calendar.arrowBottom::after { border-top-color: var(--border); }
+:root .flatpickr-months .flatpickr-month,
+:root .flatpickr-current-month .flatpickr-monthDropdown-months,
+:root .flatpickr-current-month input.cur-year,
+:root span.flatpickr-weekday { background: transparent; color: var(--popover-foreground); fill: var(--popover-foreground); }
+:root .flatpickr-current-month { font-size: 1rem; font-weight: 600; }
+:root .flatpickr-months .flatpickr-prev-month,
+:root .flatpickr-months .flatpickr-next-month { color: var(--muted-foreground); fill: var(--muted-foreground); }
+:root .flatpickr-months .flatpickr-prev-month:hover svg,
+:root .flatpickr-months .flatpickr-next-month:hover svg { fill: var(--primary); }
+:root span.flatpickr-weekday { color: var(--muted-foreground); font-weight: 600; }
+:root .flatpickr-day { color: var(--popover-foreground); border-radius: 0.5rem; }
+:root .flatpickr-day:hover,
+:root .flatpickr-day:focus { background: var(--accent); border-color: var(--brand); color: var(--accent-foreground); }
+:root .flatpickr-day.today { border-color: var(--brand); }
+:root .flatpickr-day.selected,
+:root .flatpickr-day.selected:hover,
+:root .flatpickr-day.selected:focus { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+:root .flatpickr-day.prevMonthDay,
+:root .flatpickr-day.nextMonthDay { color: var(--muted-foreground); }
+:root .flatpickr-day.flatpickr-disabled,
+:root .flatpickr-day.flatpickr-disabled:hover { color: var(--muted-foreground); opacity: 0.45; background: transparent; border-color: transparent; text-decoration: line-through; }
+:root .flatpickr-time { border-top-color: var(--border); }
+:root .flatpickr-time input,
+:root .flatpickr-time .flatpickr-am-pm,
+:root .flatpickr-time .flatpickr-time-separator { color: var(--popover-foreground); font-size: 1rem; }
+:root .flatpickr-time input:hover,
+:root .flatpickr-time input:focus,
+:root .flatpickr-time .flatpickr-am-pm:hover,
+:root .flatpickr-time .flatpickr-am-pm:focus { background: var(--accent); }
+:root .numInputWrapper span.arrowUp::after { border-bottom-color: var(--muted-foreground); }
+:root .numInputWrapper span.arrowDown::after { border-top-color: var(--muted-foreground); }
+:root .flatpickr-calendar.hasTime.noCalendar .flatpickr-time { border: 0; }
+@media (prefers-reduced-motion: reduce) {
+  :root .flatpickr-calendar.animate.open { animation: none; }
+}

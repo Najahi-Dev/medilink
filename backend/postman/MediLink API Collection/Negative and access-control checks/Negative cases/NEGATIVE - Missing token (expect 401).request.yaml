@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/me"
+method: GET
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Expected HTTP 401',function(){pm.response.to.have.status(401);});
+      pm.test('Error response envelope',function(){const body=pm.response.json();pm.expect(body.success).to.eql(false);pm.expect(body).to.have.property('data');});
+    language: text/javascript
+order: 1000

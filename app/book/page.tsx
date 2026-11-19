@@ -1,18 +1,7 @@
-import type { Metadata } from "next";
-import { BookingFlow } from "@/components/booking/booking-flow";
-import { SiteHeader } from "@/components/site-header";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Book an appointment — MediLink",
-};
-
+// "Book an appointment" from the public site: booking happens in the patient area (PT-3), which asks
+// a signed-out visitor to sign in with their Patient ID first and then comes back.
 export default function BookPage() {
-  return (
-    <>
-      <SiteHeader />
-      <main className="flex-1">
-        <BookingFlow />
-      </main>
-    </>
-  );
+  redirect("/patient/doctors");
 }

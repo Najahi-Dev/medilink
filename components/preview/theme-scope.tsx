@@ -17,7 +17,7 @@ export function ThemeScope({ children }: { children: React.ReactNode }) {
       <div className={cn(mode === "dark" && "dark")}>
         <div className="bg-background text-foreground">
           <div className="sticky top-0 z-10 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-            <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8">
+            <div className="mx-auto flex w-full max-w-screen-2xl items-center justify-between gap-4 px-4 py-2 sm:px-6 lg:px-8">
               <p className="text-sm font-medium text-muted-foreground">Preview mode</p>
               <fieldset className="flex gap-2">
                 <legend className="sr-only">Colour mode</legend>
@@ -97,7 +97,7 @@ export function TokenValue({ name }: { name: string }) {
       // key remounts on mode change so the ref callback re-reads after the class flips.
       key={mode}
       ref={(el) => {
-        if (el) el.textContent = readVar(el, name) || "—";
+        if (el) el.textContent = readVar(el, name) || "-";
       }}
       className="font-mono text-xs text-muted-foreground uppercase"
     />

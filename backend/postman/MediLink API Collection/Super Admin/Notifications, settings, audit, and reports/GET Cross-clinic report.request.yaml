@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Purpose: Super admin cross-clinic report (S6): group by clinic, service, doctor or month over at most 366 clinic-local days; optional clinicIds (comma-separated); format=csv downloads it
+  Access: Super admin
+url: "{{baseUrl}}/reports/cross-clinic?groupBy=clinic&startDate=2026-01-01&endDate=2026-03-31"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{superAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.equal(200);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 1510

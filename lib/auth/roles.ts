@@ -17,6 +17,28 @@ export const ROLE_LABEL: Record<Role, string> = {
   super_admin: "Super admin",
 };
 
+/** Role names used by the Express API. Only "receptionist" differs from the frontend's names. */
+export type BackendRole = "patient" | "doctor" | "receptionist" | "clinic_admin" | "super_admin";
+
+export function fromBackendRole(role: string | undefined): Role | null {
+  switch (role) {
+    case "receptionist":
+      return "reception";
+    case "patient":
+    case "doctor":
+    case "clinic_admin":
+    case "super_admin":
+      return role;
+    default:
+      return null;
+  }
+}
+
+/** Where a signed-out visitor to `pathname` should sign in. */
+export function loginPathFor(pathname: string) {
+  return roleForPath(pathname) === "patient" ? "/patient-login" : "/login";
+}
+
 /** Which role may open a protected path, or null when the path is not role-protected. */
 export function roleForPath(pathname: string): Role | null {
   for (const [role, home] of Object.entries(ROLE_HOME) as [Role, string][]) {

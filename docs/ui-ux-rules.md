@@ -40,6 +40,7 @@ stated reason in the PR/commit.
 | Formatting | Locale/currency helpers | `lib/format.ts` (`LOCALE`, `CURRENCY`, `formatMinutes`, `formatMoney`…) |
 | Current time on client | `useNow()` | `lib/use-now.ts` |
 | Fonts | `next/font/google` | `app/layout.tsx` |
+| Logo | `<Logo />` (symbol + wordmark) / `<LogoMark />` (symbol only); colours from `logo-mark` / `logo-text` tokens. **NEVER** redraw it or use an icon in its place | `components/brand/logo.tsx` (source art: `MediLink_logo/`) |
 
 **Next.js 16 note:** this is not the Next.js in most training data. Read `node_modules/next/dist/docs/`
 before using an unfamiliar API. Cache Components are enabled (see §12).
@@ -119,7 +120,7 @@ Rules:
 
 ### 2.4 Spacing, radius, elevation
 
-- 4 px grid (Tailwind spacing). Page gutters: `px-4 sm:px-6 lg:px-8`. Content max width: `max-w-screen-2xl` inside the signed-in AppShell (sidebar already takes 16 rem), `max-w-6xl` for public pages, `max-w-xl` for single-column confirmation/success screens.
+- 4 px grid (Tailwind spacing). Page gutters: `px-4 sm:px-6 lg:px-8`. Content max width: `max-w-screen-2xl` for the signed-in AppShell (sidebar already takes 16 rem) and public pages (header and content share it so they line up), `max-w-xl` for single-column confirmation/success screens.
 - Vertical rhythm: `space-y-6`–`space-y-8` between sections; `gap-2` (8 px) minimum between adjacent tap targets.
 - Radius: inputs/slots `rounded-lg`, cards/options `rounded-xl`, primary panels `rounded-2xl`, pills `rounded-full`.
 - Elevation: flat by default — `border` + at most `shadow-sm`. Floating/sticky bars may use a soft upward shadow. No heavy drop shadows, no glassmorphism except the sticky bottom bar's subtle `backdrop-blur`.
@@ -242,6 +243,7 @@ Avatar 64 px (`rounded-xl`) with availability dot (+ `sr-only` text) → name + 
 - Always offer a path for urgent needs where symptoms are discussed (e.g. "Emergency? Call [local number]"). Never present symptom guidance as a diagnosis.
 - Dates/times/currency go through `lib/format.ts` — **NEVER** hand-format or hardcode `AM/PM`, `MM/DD`, or `$`.
 - Use sentence case for headings and buttons.
+- No em dashes (`—`) in any text people see: tab titles (`Page name - MediLink`), copy, error messages or empty table cells (`-`). Use a plain hyphen or rewrite the sentence.
 
 ---
 

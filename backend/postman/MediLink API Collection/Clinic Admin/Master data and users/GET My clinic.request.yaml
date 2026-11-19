@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Purpose: The signed-in staff member's own clinic: details, opening hours, holidays and active doctor, reception and service counts
+  Access: Clinic admin, reception or doctor (own clinic only)
+url: "{{baseUrl}}/clinic"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.equal(200);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 50

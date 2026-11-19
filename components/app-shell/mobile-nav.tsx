@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABEL } from "@/lib/auth/roles";
 import type { Role } from "@/lib/types";
+import { OPEN_MENU_EVENT } from "./nav-config";
 import { NavLinks } from "./nav-links";
 import { SignOutButton } from "./sign-out-button";
 
@@ -13,6 +14,15 @@ import { SignOutButton } from "./sign-out-button";
 export function MobileNav({ role }: { role: Role }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
+
+  // The bottom tab bar's "More" opens this drawer too.
+  useEffect(() => {
+    const open = () => {
+      if (!dialog.current?.open) dialog.current?.showModal();
+    };
+    window.addEventListener(OPEN_MENU_EVENT, open);
+    return () => window.removeEventListener(OPEN_MENU_EVENT, open);
+  }, []);
 
   return (
     <>
@@ -39,11 +49,11 @@ export function MobileNav({ role }: { role: Role }) {
               <X className="size-6" aria-hidden />
             </Button>
           </div>
-          <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
+          <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain p-3 pb-10 scrollbar-none [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]">
             <NavLinks role={role} onNavigate={close} />
           </nav>
           <div className="border-t p-3">
-            <SignOutButton />
+            <SignOutButton signInPath={role === "patient" ? "/patient-login" : "/login"} />
           </div>
         </div>
       </dialog>

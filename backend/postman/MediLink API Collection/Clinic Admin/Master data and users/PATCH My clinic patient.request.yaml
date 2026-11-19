@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Purpose: Clinic admin: edit name, date of birth or notification choices (contact details change through reception verification)
+  Access: Clinic admin (own clinic only)
+url: "{{baseUrl}}/clinic/patients/{{patientId}}"
+method: PATCH
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {"name":"Ann Silva","notificationPreferences":{"sms":true}}
+auth:
+  type: bearer
+  credentials:
+    token: "{{clinicAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201,409]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 80

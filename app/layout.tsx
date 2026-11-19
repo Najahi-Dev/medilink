@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { NavigationProgress } from "@/components/app-shell/navigation-progress";
 import { Toaster } from "@/components/ui/sonner";
+import { SIDEBAR_SCRIPT } from "@/lib/sidebar";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const inter = Inter({
@@ -20,7 +24,7 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MediLink — Book a clinic appointment",
+  title: "MediLink - Book a clinic appointment",
   description: "Find a doctor and book an in-clinic or video appointment in minutes.",
 };
 
@@ -42,7 +46,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        {/* Applies the saved light / dark choice before the first paint (no white flash). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
+      </head>
       <body className="flex min-h-dvh flex-col">
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         {children}
         <Toaster />
       </body>

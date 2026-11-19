@@ -36,6 +36,9 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-qr-fg: var(--qr-fg);
+  --color-qr-bg: var(--qr-bg);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -47,6 +50,8 @@
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-brand-soft: var(--brand-soft);
+  --color-logo-mark: var(--logo-mark);
+  --color-logo-text: var(--logo-text);
   --color-available: var(--available);
   --color-overlay: var(--overlay);
 
@@ -89,6 +94,11 @@
   --popover-foreground: #0f172a;
   --primary: #0369a1;
   --primary-foreground: #ffffff;
+  /* Primary, one step deeper (sky-800): brand-coloured text on brand tints stays above 4.5:1. */
+  --primary-strong: #075985;
+  /* QR codes stay dark on light in both themes, or many scanners can't read them. */
+  --qr-fg: #0f172a;
+  --qr-bg: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
@@ -119,6 +129,9 @@
   --brand: #0284c7;
   --brand-hover: #0369a1;
   --brand-soft: #e0f2fe;
+  /* Logo (MediLink_logo package): symbol and wordmark colours */
+  --logo-mark: #0369a1;
+  --logo-text: #102a3a;
   --available: #10b981;
   /* Scrim behind dialogs and sheets */
   --overlay: rgb(15 23 42 / 0.45);
@@ -153,6 +166,9 @@
   --popover-foreground: #f1f5f9;
   --primary: #38bdf8;
   --primary-foreground: #082f49;
+  --primary-strong: #38bdf8;
+  --qr-fg: #0f172a;
+  --qr-bg: #ffffff;
   --secondary: #1e293b;
   --secondary-foreground: #f1f5f9;
   --muted: #1e293b;
@@ -177,6 +193,8 @@
   --brand: #38bdf8;
   --brand-hover: #7dd3fc;
   --brand-soft: #0c4a6e;
+  --logo-mark: #72c9f5;
+  --logo-text: #ffffff;
 
   --status-avail-bg: #022c22;
   --status-avail-border: #065f46;
@@ -338,4 +356,89 @@
   90%  { transform: translateX(calc(var(--loader-size) * 0.182)) scale(0.842104); opacity: 0.79; }
   95%  { transform: translateX(calc(var(--loader-size) * 0.235)) scale(0.789472); opacity: 0.72; }
   100% { transform: translateX(calc(var(--loader-size) * 0.25)) scale(0.73684); opacity: 0.65; }
+}
+
+/* ------------------------------------------------------------------
+   Welcome screen (components/brand/welcome-screen.tsx): the word is
+   drawn stroke by stroke, filled, held, then fades and repeats while
+   the next page loads. Only transform/opacity/stroke properties move.
+   ------------------------------------------------------------------ */
+@layer components {
+  .welcome-word text {
+    fill: url(#welcome-ink);
+    stroke: url(#welcome-ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 900;
+    stroke-dashoffset: 900;
+    fill-opacity: 0;
+    animation: welcome-write 3.6s ease-in-out infinite;
+  }
+  .welcome-tile {
+    animation: welcome-rise 400ms ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .welcome-word text {
+      animation: none !important;
+      stroke-dashoffset: 0;
+      fill-opacity: 1;
+    }
+  }
+}
+
+@keyframes welcome-write {
+  0%   { stroke-dashoffset: 900; fill-opacity: 0; opacity: 1; }
+  55%  { stroke-dashoffset: 0;   fill-opacity: 0; }
+  70%  { stroke-dashoffset: 0;   fill-opacity: 1; }
+  90%  { opacity: 1; fill-opacity: 1; stroke-dashoffset: 0; }
+  100% { opacity: 0; fill-opacity: 1; stroke-dashoffset: 0; }
+}
+
+@keyframes welcome-rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Page navigation bar (components/app-shell/navigation-progress.tsx). It creeps towards 85 %
+   while a page loads, then fills and fades. Transform and opacity only. */
+.nav-progress {
+  transform: scaleX(0);
+  transition: none;
+  box-shadow: 0 0 8px var(--ring);
+}
+.nav-progress-running {
+  transform: scaleX(0.85);
+  transition: transform 8s cubic-bezier(0.08, 0.8, 0.2, 1);
+}
+.nav-progress-finishing {
+  transform: scaleX(1);
+  opacity: 0;
+  transition: transform 200ms ease-out, opacity 250ms ease-out 150ms;
+}
+
+/* Skeleton shimmer (components/app-shell/route-loading.tsx): a soft highlight sweeps across a
+   muted block. Under reduced motion the global rule stops it, leaving a still block. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--muted);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--card) 70%, transparent), transparent);
+  animation: skeleton-sweep 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-sweep {
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { display: none; }
+}
+.dark .skeleton::after {
+  background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 7%, transparent), transparent);
 }
