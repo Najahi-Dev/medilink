@@ -354,10 +354,10 @@ Both hosts serve HTTPS. The camera QR scanner needs it.
 | Member | GitHub | Branch | Contributions |
 | --- | --- | --- | --- |
 | **Najahi** | [@Najahi-Dev](https://github.com/Najahi-Dev) | `najahi` | Project lead and repository owner. Project setup, design system and UI rules, frontend for every role, backend features (clinic admin, reception, patient portal, QR scanning, SMS, payments), reviews and merges pull requests. |
-| **Mohamed Nilshad** | | `nilshad` | Doctor area: dashboard, appointments, notifications and profile. |
-| **Mohamed Hamthy** | | `hamthy` | Backend APIs and services. |
+| **Mohamed Nilshad** | [@mohamedNilshad](https://github.com/mohamedNilshad) | `nilshad` | Doctor area: dashboard, appointments, notifications and profile. |
+| **Mohamed Hamthy** | [@mohamedhamthy](https://github.com/mohamedhamthy) | `hamthy` | Backend APIs and services. |
 | **Suhait** | [@Suhaitsht](https://github.com/Suhaitsht) | `suhait` | Backend foundation: Express API server and MongoDB connection setup. |
-| **Saadik** | | `saadik` | Team member. |
+| **Saadik** | [@SaadikSiddeek](https://github.com/SaadikSiddeek) | `saadik` | Team member. |
 
 Want to contribute? Ask the repository owner for access, then follow the [development workflow](#development-workflow).
 
