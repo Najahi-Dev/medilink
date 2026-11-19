@@ -114,6 +114,15 @@ const bookAppointment = async ({
     await session.endSession();
   }
   const patient = await User.findById(patientId);
+  const doctor = await Doctor.findById(appointment.doctorId).populate("userId");
+  if (doctor?.userId) {
+    await notifyUser(doctor.userId, {
+      type: "appointment.booked",
+      title: initialStatus === "pending" ? "New appointment request" : "New booking",
+      body: `${patient?.name ?? "A patient"} booked ${await clinicSettings.appointmentMessage(appointment._id, "template.booked")}`,
+      data: { appointmentId: appointment._id },
+    });
+  }
   await notifyUser(patient, {
     type: "appointment.booked",
     title: initialStatus === "pending" ? "Appointment requested" : "Appointment confirmed",
@@ -170,6 +179,15 @@ const cancelAppointment = async ({ appointmentId, actor, reason, clinicId, docto
     await session.endSession();
   }
   const patient = await User.findById(patientId);
+  const doctor = await Doctor.findById(appointment.doctorId).populate("userId");
+  if (doctor?.userId) {
+    await notifyUser(doctor.userId, {
+      type: "appointment.cancelled",
+      title: "Appointment cancelled",
+      body: `${patient?.name ?? "A patient"} cancelled the appointment.`,
+      data: { appointmentId: appointment._id },
+    });
+  }
   await notifyUser(patient, {
     type: "appointment.cancelled",
     title: "Appointment cancelled",
@@ -254,7 +272,17 @@ const rescheduleAppointment = async ({ appointmentId, newSlotId, actor, clinicId
   } finally {
     await session.endSession();
   }
-  await notifyUser(await User.findById(patientId), {
+  const patient = await User.findById(patientId);
+  const doctor = await Doctor.findById(appointment.doctorId).populate("userId");
+  if (doctor?.userId) {
+    await notifyUser(doctor.userId, {
+      type: "appointment.rescheduled",
+      title: "Appointment rescheduled",
+      body: `${patient?.name ?? "A patient"} moved the appointment.`,
+      data: { appointmentId: appointment._id },
+    });
+  }
+  await notifyUser(patient, {
     type: "appointment.rescheduled",
     title: "Appointment rescheduled",
     body: await clinicSettings.appointmentMessage(appointment._id, "template.rescheduled"),

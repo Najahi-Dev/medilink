@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const speakeasy = require("speakeasy");
 const QRCode = require("qrcode");
 const { body } = require("express-validator");
-const { User, LoginSession, Clinic, ClinicStaff } = require("../models");
+const { User, LoginSession, Clinic, ClinicStaff, Doctor } = require("../models");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
@@ -556,8 +556,31 @@ exports.updateOwnProfile = asyncHandler(async (req, res) => {
     if (error.code === 11000) throw new AppError("That phone number is already used by another account", 409, "MOBILE_IN_USE");
     throw error;
   }
+
+  let doctorProfile = null;
+  if (user.role === "doctor") {
+    const doctor = await Doctor.findOne({ userId: user._id, isActive: true });
+    if (!doctor) throw new AppError("Doctor profile not found", 404);
+    const doctorBefore = doctor.toObject();
+    if (req.body.biography !== undefined) doctor.biography = req.body.biography || undefined;
+    if (req.body.languages !== undefined) doctor.languages = [...new Set(req.body.languages.map((item) => item.trim()).filter(Boolean))];
+    if (req.body.consultationTypes !== undefined) doctor.consultationTypes = req.body.consultationTypes;
+    if (req.body.consultationDurationMinutes !== undefined) doctor.consultationDurationMinutes = req.body.consultationDurationMinutes;
+    await doctor.save();
+    doctorProfile = doctor.toObject();
+    await writeAudit(req, { action: "doctor.profile.updated", entity: "Doctor", entityId: doctor._id, before: doctorBefore, after: doctorProfile, clinicId: doctor.clinicId });
+  }
+
+  if (req.body.notificationPreferences) {
+    user.notificationPreferences = {
+      email: req.body.notificationPreferences.email !== false,
+      sms: req.body.notificationPreferences.sms !== false,
+      inApp: req.body.notificationPreferences.inApp !== false,
+    };
+  }
+  await user.save();
   await writeAudit(req, { action: "user.profile.updated", entity: "User", entityId: user._id, before, after: { name: user.name, mobile: user.mobile } });
-  return response(res, 200, "Profile updated", { name: user.name, email: user.email, mobile: user.mobile });
+  return response(res, 200, "Profile updated", { name: user.name, email: user.email, mobile: user.mobile, notificationPreferences: user.notificationPreferences, doctor: doctorProfile });
 });
 
 /** Account and security summary for the signed-in user (profile / security screens). */
@@ -571,6 +594,27 @@ exports.me = asyncHandler(async (req, res) => {
       .lean();
     if (membership?.clinicId) {
       clinic = { id: membership.clinicId._id, name: membership.clinicId.name, code: membership.clinicId.code, isActive: membership.clinicId.isActive };
+    }
+  }
+  let doctor = null;
+  if (user.role === "doctor") {
+    const profile = await Doctor.findOne({ userId: user._id, isActive: true })
+      .populate("specializations", "name")
+      .populate("serviceIds", "name")
+      .lean();
+    if (profile) {
+      doctor = {
+        id: profile._id,
+        specializations: (profile.specializations || []).map((item) => ({ id: item._id, name: item.name })),
+        services: (profile.serviceIds || []).map((item) => ({ id: item._id, name: item.name })),
+        consultationTypes: profile.consultationTypes?.length ? profile.consultationTypes : ["in_person"],
+        consultationDurationMinutes: profile.consultationDurationMinutes || 30,
+        qualifications: profile.qualifications || null,
+        registrationNumber: profile.registrationNumber || null,
+        experienceYears: profile.experienceYears ?? null,
+        languages: profile.languages || [],
+        biography: profile.biography || null,
+      };
     }
   }
   return response(res, 200, "Current user", {
@@ -587,6 +631,7 @@ exports.me = asyncHandler(async (req, res) => {
     mfaEnabled: user.mfaEnabled,
     backupCodesRemaining: user.role === "super_admin" ? (user.backupCodeHashes || []).length : undefined,
     clinic,
+    doctor,
   });
 });
 
@@ -686,6 +731,16 @@ exports.validators = {
   ownProfile: [
     body("name").optional().trim().isLength({ min: 2, max: 120 }),
     body("mobile").optional({ values: "falsy" }).trim().matches(/^\+?[0-9\s()-]{7,20}$/),
+    body("biography").optional({ values: "null" }).isString().trim().isLength({ max: 2000 }),
+    body("languages").optional().isArray({ max: 10 }),
+    body("languages.*").optional().isString().trim().isLength({ min: 1, max: 40 }),
+    body("consultationTypes").optional().isArray({ min: 1, max: 2 }),
+    body("consultationTypes.*").optional().isIn(["in_person", "online"]),
+    body("consultationDurationMinutes").optional().isInt({ min: 5, max: 240 }).toInt(),
+    body("notificationPreferences").optional().isObject(),
+    body("notificationPreferences.email").optional().isBoolean().toBoolean(),
+    body("notificationPreferences.sms").optional().isBoolean().toBoolean(),
+    body("notificationPreferences.inApp").optional().isBoolean().toBoolean(),
     body("email").not().exists().withMessage("Email can't be changed here"),
     body("role").not().exists(),
   ],

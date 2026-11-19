@@ -9,5 +9,5 @@ module.exports = [
   query("isActive").optional().isBoolean(),
   query("date").optional().isISO8601(),
   query("availability").optional().isBoolean(),
-  query("sortBy").optional().isIn(["createdAt", "consultationDurationMinutes", "name", "availability", "price", "durationMinutes"]),
+  query("sortBy").optional().isIn(["createdAt", "consultationDurationMinutes", "name", "availability", "price", "durationMinutes", "startsAt"]),
 ];

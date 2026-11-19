@@ -12,3 +12,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 All UI, styling, component, motion and copy work MUST follow [`docs/ui-ux-rules.md`](docs/ui-ux-rules.md).
 Every screen must be mobile-first and responsive on all devices (320 px phones → large desktops, touch and mouse).
+
+## Porting Magic Patterns screens
+
+For components copied from `megic-patterns/` into MediLink, follow
+[`docs/medilink-screen-port-instructions.md`](docs/medilink-screen-port-instructions.md).
+Use the `medilink-screen-port` skill for the source-to-destination workflow.

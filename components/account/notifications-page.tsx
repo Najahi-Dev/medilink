@@ -15,7 +15,35 @@ import { MarkAllReadButton, MarkReadButton } from "./notification-actions";
 // Notifications for any signed-in role (C15 for clinic admins): newest first, an All / Unread
 // switch kept in the URL, and mark one or all as read. Data: GET /notifications.
 
-type Notification = { _id: string; type: string; title: string; body: string; readAt?: string | null; createdAt: string };
+type Notification = {
+  _id: string;
+  type: string;
+  title: string;
+  body: string;
+  readAt?: string | null;
+  createdAt: string;
+  data?: { appointmentId?: string; ticketId?: string; conversationId?: string };
+};
+
+const notificationHref = (role: Role, notification: Notification) => {
+  const home = ROLE_HOME[role];
+  if (notification.data?.appointmentId) {
+    return role === "doctor"
+      ? `/doctor/appointments/${notification.data.appointmentId}`
+      : `${home}/appointments`;
+  }
+  if (notification.data?.ticketId) {
+    if (role === "patient") return `/patient/support/${notification.data.ticketId}`;
+    if (role === "clinic_admin") return `/admin/tickets/${notification.data.ticketId}`;
+    if (role === "reception") return `/reception/requests/${notification.data.ticketId}`;
+  }
+  if (notification.data?.conversationId) {
+    if (role === "patient") return `/patient/messages?c=${notification.data.conversationId}`;
+    if (role === "clinic_admin") return `/admin/chat?c=${notification.data.conversationId}`;
+    if (role === "reception") return `/reception/chat?c=${notification.data.conversationId}`;
+  }
+  return `${home}/notifications`;
+};
 
 export async function NotificationsPage({ role, searchParams }: { role: Role; searchParams: SearchParams }) {
   await requireRole(role);
@@ -79,6 +107,10 @@ export async function NotificationsPage({ role, searchParams }: { role: Role; se
               const isUnread = !n.readAt;
               return (
                 <li key={n._id} className={cn("flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:gap-4 sm:p-5", isUnread && "bg-accent/60")}>
+                  <Link
+                    href={notificationHref(role, n)}
+                    className="flex min-w-0 flex-1 gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
                   <span className="flex min-w-0 flex-1 gap-3">
                     <span aria-hidden className={cn("mt-2 size-2.5 shrink-0 rounded-full", isUnread ? "bg-primary" : "border border-border-strong")} />
                     <span className="min-w-0">
@@ -90,6 +122,7 @@ export async function NotificationsPage({ role, searchParams }: { role: Role; se
                       <span className="mt-1 block text-sm text-muted-foreground tabular">{formatDateTime(n.createdAt)}</span>
                     </span>
                   </span>
+                  </Link>
                   {isUnread && (
                     <span className="pl-5.5 sm:pl-0">
                       <MarkReadButton id={n._id} title={n.title} />
