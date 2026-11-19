@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Building2, CircleCheck, Copy, IdCard, Mail, MessageSquareText, ShieldCheck } from "lucide-react";
+import { Building2, CircleCheck, Copy, IdCard, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { ChoiceCards } from "@/components/forms/choice-cards";
 import { DateOfBirthInput, EMPTY_DATE, dateOfBirthFirstId, toIsoDate, type DateParts } from "@/components/forms/date-of-birth-input";
 import { FieldError } from "@/components/forms/field-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,8 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
+import { useSmsEnabled } from "@/lib/use-sms-enabled";
 import { isValidNic } from "@/lib/identity";
 import { useCountdown } from "@/lib/use-countdown";
+import { ChannelPicker } from "./channel-picker";
 import { FormMessage } from "./form-message";
 import { OtpInput, type OtpInputHandle } from "./otp-input";
 
@@ -24,10 +25,6 @@ import { OtpInput, type OtpInputHandle } from "./otp-input";
 
 type Channel = "sms" | "email";
 const RESEND_SECONDS = 60;
-const CHANNELS = [
-  { value: "sms" as const, label: "Text message", icon: MessageSquareText },
-  { value: "email" as const, label: "Email", icon: Mail },
-];
 
 const message = (err: unknown) =>
   err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.";
@@ -36,7 +33,10 @@ export function RecoverIdForm() {
   const [step, setStep] = useState<"identify" | "verify" | "done">("identify");
   const [nic, setNic] = useState("");
   const [dob, setDob] = useState<DateParts>(EMPTY_DATE);
-  const [channel, setChannel] = useState<Channel>("sms");
+  const [chosen, setChosen] = useState<Channel>("sms");
+  // While SMS is switched off, codes go by email and the SMS choice is hidden.
+  const smsOn = useSmsEnabled();
+  const channel: Channel = smsOn === false ? "email" : chosen;
   const [submitted, setSubmitted] = useState(false);
   const [code, setCode] = useState("");
   const [patientId, setPatientId] = useState<string | null>(null);
@@ -186,7 +186,7 @@ export function RecoverIdForm() {
         <DateOfBirthInput idPrefix="rec-dob" value={dob} onChange={setDob} errorId="rec-dob-error" invalid={!!fieldErrors.dob} />
         <FieldError id="rec-dob-error" message={fieldErrors.dob} />
       </div>
-      <ChoiceCards legend="Send the code by" name="channel" options={CHANNELS} value={channel} onChange={setChannel} />
+      <ChannelPicker legend="Send the code by" name="channel" value={channel} onChange={setChosen} smsAvailable={smsOn !== false} />
       <FormMessage id={errorId} error={error} />
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending && <Loader size="sm" label="Sending" className="text-current" />}

@@ -76,7 +76,7 @@ export function signedIn(
   const wanted = safeNextPath(typeof next === "string" ? next : null);
   const redirectTo = data.user.mustChangePassword
     ? "/change-password"
-    : wanted && roleForPath(new URL(wanted, req.nextUrl.origin).pathname) === role
+    : wanted && (roleForPath(new URL(wanted, req.nextUrl.origin).pathname) === role || wanted.startsWith("/scan/"))
       ? wanted
       : ROLE_HOME[role];
   const res = ok({ redirectTo, user: { name: data.user.name, role }, ...extra });

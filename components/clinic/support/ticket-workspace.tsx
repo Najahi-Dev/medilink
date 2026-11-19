@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
+import { QuickReplies } from "./quick-replies";
 import { PRIORITY_LABEL, STATUS_LABEL, TYPE_LABEL, type TicketPriority, type TicketStatus, type TicketThread, type TicketType } from "./types";
 
 // One request (C11): the thread (patient on the left, clinic on the right, internal notes marked
@@ -157,6 +158,14 @@ function Composer({ ticket, onSaved }: { ticket: TicketThread; onSaved: (t: Tick
         )}
       />
       <FieldError id="ticket-body-error" message={submitted && !body.trim() ? (mode === "note" ? "Write the note first." : "Write the reply first.") : null} />
+      {mode === "reply" && toPatient && (
+        <QuickReplies
+          onPick={(text) => {
+            setBody(text);
+            document.getElementById("ticket-body")?.focus();
+          }}
+        />
+      )}
       {closed && mode === "reply" && <p className="text-sm text-muted-foreground">This request is {STATUS_LABEL[ticket.status].toLowerCase()}. Replying reopens it.</p>}
       <FormMessage id="ticket-compose-message" error={error} />
       <div className="flex justify-end">

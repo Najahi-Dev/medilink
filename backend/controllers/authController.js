@@ -10,7 +10,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
 const { writeAudit } = require("../services/auditService");
 const { sendEmail } = require("../services/emailService");
-const { sendSms } = require("../services/smsService");
+const { sendSms, smsEnabled } = require("../services/smsService");
 const { issueSession, rotateSession } = require("../services/tokenService");
 const { runInBackground } = require("../services/notificationService");
 const settings = require("../services/settingsService");
@@ -101,7 +101,17 @@ const failedLogin = async (req, user, entity = "User") => {
     flagged: true,
   });
 };
-const sendOtp = async (user, purpose, channel = "email", destination) => {
+/**
+ * Send a 6-digit code. With SMS switched off, a code meant for the account's own mobile goes to its
+ * email instead; a code for a NEW mobile number (contact change) can't be sent at all. Returns the
+ * channel actually used.
+ */
+const sendOtp = async (user, purpose, requested = "email", destination) => {
+  let channel = requested;
+  if (channel === "sms" && !smsEnabled()) {
+    if (destination || !user.email) throw new AppError("Text messages are switched off at the moment, so we can't send a code to a mobile number. Please use email, or ask the clinic.", 503, "SMS_DISABLED");
+    channel = "email";
+  }
   const cooldown = settings.get("security.otpResendCooldownSeconds");
   if (user.otpLastSentAt && Date.now() - user.otpLastSentAt.getTime() < cooldown * 1000) {
     throw new AppError("Please wait before requesting another code", 429);
@@ -117,6 +127,7 @@ const sendOtp = async (user, purpose, channel = "email", destination) => {
   await user.save();
   if (channel === "sms") await sendSms(recipient, `Your MediLink verification code is ${code}`);
   else await sendEmail(recipient, "MediLink verification code", `Your verification code is ${code}. It expires shortly.`);
+  return channel;
 };
 const checkOtp = async (user, code, purpose, req) => {
   if (!user.otpHash || user.otpPurpose !== purpose || !user.otpExpiresAt || user.otpExpiresAt < new Date()) {
@@ -213,9 +224,8 @@ exports.patientLogin = asyncHandler(async (req, res) => {
     throw new AppError("Invalid Patient ID or account temporarily locked", 401);
   }
   verifyLoginAllowed(user);
-  await sendOtp(user, "patient_login", req.body.channel || "email");
+  const channel = await sendOtp(user, "patient_login", req.body.channel === "sms" ? "sms" : "email");
   await writeAudit(req, { action: "auth.patient.otp_sent", entity: "User", entityId: user._id });
-  const channel = req.body.channel === "sms" ? "sms" : "email";
   return response(res, 200, "Verification code sent", {
     channel,
     destination: channel === "sms" ? "mobile" : "email",
@@ -261,8 +271,9 @@ exports.recoverPatientId = asyncHandler(async (req, res) => {
   }).select("+otpHash");
   if (!user) throw new AppError("Invalid or expired verification code", 400);
   await checkOtp(user, req.body.otp, "patient_id_recovery", req);
-  const sentTo = req.body.channel === "sms" ? user.mobile : user.email;
-  if (req.body.channel === "sms") runInBackground("patient-id-recovery-sms", () => sendSms(user.mobile, `Your MediLink Patient ID is ${user.patientId}`));
+  const bySms = req.body.channel === "sms" && smsEnabled() && Boolean(user.mobile);
+  const sentTo = bySms ? user.mobile : user.email;
+  if (bySms) runInBackground("patient-id-recovery-sms", () => sendSms(user.mobile, `Your MediLink Patient ID is ${user.patientId}`));
   else runInBackground("patient-id-recovery-email", () => sendEmail(user.email, "Your MediLink Patient ID", `Your Patient ID is ${user.patientId}`));
   await writeAudit(req, { action: "patient.patient_id.recovered", entity: "User", entityId: user._id });
   // The code proved the person controls a registered contact, so the ID can be shown on screen (P2c).
@@ -692,3 +703,8 @@ exports.validators = {
   mfaSetup: [body("setupToken").isString().notEmpty(), body("code").matches(/^\d{6}$/)],
   mfaLogin: [body("challengeToken").isString().notEmpty(), body("code").matches(/^\d{6}$|^[a-f0-9]{10}$/i)],
 };
+
+// Shared with the reception desk (RC-3): code to a new contact, and checking it.
+exports.sendOtp = sendOtp;
+exports.checkOtp = checkOtp;
+exports.safeUser = safeUser;

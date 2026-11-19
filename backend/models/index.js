@@ -196,6 +196,8 @@ const appointmentSchema = new Schema(
     clinicId: { ...ref("Clinic", true), index: true },
     serviceId: ref("Service"),
     bookingReference: { type: String, unique: true, sparse: true, default: () => randomUUID() },
+    // Unguessable code in the appointment QR (<frontend>/scan/<code>), created on first use.
+    scanCode: { type: String, unique: true, sparse: true },
     timeSlotId: { ...ref("TimeSlot"), unique: true, sparse: true, index: true },
     activeSlotKey: { type: Schema.Types.ObjectId }, // unique sparse index declared below
     startsAt: { type: Date, required: true, index: true },

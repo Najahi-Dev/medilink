@@ -22,7 +22,7 @@ type Staff = { id: string; name: string; role: string };
 const ROLE: Record<string, string> = { clinic_admin: "Clinic admin", doctor: "Doctor", receptionist: "Reception" };
 const textarea = "w-full min-w-0 rounded-lg border border-input bg-card px-3.5 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive dark:bg-input/30";
 
-export function NewChatButton({ staff }: { staff: Staff[] }) {
+export function NewChatButton({ staff, base = "/admin" }: { staff: Staff[]; base?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState<string[]>([]);
@@ -51,7 +51,7 @@ export function NewChatButton({ staff }: { staff: Staff[] }) {
       setSubject("");
       setBody("");
       setSubmitted(false);
-      router.push(`/admin/chat?c=${created.data._id}`);
+      router.push(`${base}/chat?c=${created.data._id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.");
     } finally {
@@ -66,7 +66,7 @@ export function NewChatButton({ staff }: { staff: Staff[] }) {
         New chat
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent title="New chat" description="With doctors, reception or other clinic admins at your clinic.">
+        <SheetContent title="New chat" description="With doctors, reception or clinic admins at your clinic.">
           <form onSubmit={start} noValidate className="space-y-5">
             <fieldset aria-describedby={errors.people ? "chat-people-error" : undefined}>
               <legend className="mb-2 text-sm font-medium">With</legend>
@@ -121,7 +121,7 @@ export function NewChatButton({ staff }: { staff: Staff[] }) {
   );
 }
 
-export function NewAnnouncementButton({ staffCount }: { staffCount: number }) {
+export function NewAnnouncementButton({ staffCount, base = "/admin" }: { staffCount: number; base?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState("");
@@ -147,7 +147,7 @@ export function NewAnnouncementButton({ staffCount }: { staffCount: number }) {
       setSubject("");
       setBody("");
       setSubmitted(false);
-      router.push(`/admin/chat?c=${result.data.conversation._id}`);
+      router.push(`${base}/chat?c=${result.data.conversation._id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.");
     } finally {

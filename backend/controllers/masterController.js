@@ -130,7 +130,11 @@ exports.searchPatients = asyncHandler(async (req, res) => {
 
   const [own, global] = await Promise.all([
     User.find(ownFilter).select(fields).sort({ name: 1 }).limit(50).lean(),
-    exact.length ? User.find({ role: "patient", $or: exact }).select(fields).limit(5).lean() : [],
+    // Elsewhere in MediLink (e.g. registered online, never visited here): exact contact matches,
+    // plus name matches from 3 letters. Returned masked; the desk confirms identity before booking.
+    exact.length || term.length >= 3
+      ? User.find({ role: "patient", $or: [...exact, ...(term.length >= 3 ? [{ name: { $regex: escaped, $options: "i" } }] : [])] }).select(fields).sort({ name: 1 }).limit(10).lean()
+      : [],
   ]);
 
   const ownSet = new Set((ownIds || own.map((p) => p._id)).map(String));

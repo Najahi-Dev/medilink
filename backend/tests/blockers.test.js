@@ -210,7 +210,9 @@ test("#5 reception finds an online-registered patient by exact Patient ID, with 
   const online = await models.User.create({ name: "Online Only", role: "patient", email: "online@example.test", mobile: "+94771234567", nic: "199012345678" });
 
   const partial = await invoke(masterController.searchPatients, fakeReq({ user: receptionist, clinicId: clinic._id, query: { search: "Online" } }));
-  assert.equal(partial.res.body.data.items.length, 0, "partial name search stays within the clinic");
+  assert.equal(partial.res.body.data.items.length, 1, "a name finds patients elsewhere in MediLink");
+  assert.equal(partial.res.body.data.items[0].linkedToClinic, false);
+  assert.notEqual(partial.res.body.data.items[0].email, "online@example.test", "masked until the desk confirms identity");
 
   const exact = await invoke(masterController.searchPatients, fakeReq({ user: receptionist, clinicId: clinic._id, query: { search: online.patientId } }));
   const [hit] = exact.res.body.data.items;

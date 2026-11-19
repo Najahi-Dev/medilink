@@ -1,0 +1,16 @@
+$kind: http-request
+description: |-
+  Purpose: SMSlenz credit balance and account status (main balance, sender ID allocations, plan)
+  Access: Super admin (system.settings)
+url: "{{baseUrl}}/settings/system/sms-balance"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{superAdminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,422,502]);});
+    language: text/javascript
+order: 5300

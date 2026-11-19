@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  Purpose: Scanned appointment QR: reception/clinic admin see the booking and patient, doctors the medical history, the patient their appointment
+  Access: Patient (own data only)
+url: "{{baseUrl}}/scan/{{scanCode}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{patientToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201,403,404]);});
+      const payload=pm.response.json();
+      pm.test('JSON envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');});
+    language: text/javascript
+order: 5202

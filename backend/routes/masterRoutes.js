@@ -72,9 +72,9 @@ router.post("/clinic/schedules/time-off", clinicAdmin, permit("schedules.manage"
 router.delete("/clinic/schedules/time-off/:id", clinicAdmin, permit("schedules.manage"), clinicSchedule.validators.timeOffId, validate, clinicSchedule.removeTimeOff);
 // CA-7: patients (C6). Deactivate / reactivate use PATCH /patients/:id/active.
 const clinicPatients = require("../controllers/clinicPatientsController");
-router.get("/clinic/patients", clinicAdmin, clinicPatients.validators.list, validate, clinicPatients.list);
-router.get("/clinic/patients/:id", clinicAdmin, clinicPatients.validators.id, validate, clinicPatients.detail);
-router.patch("/clinic/patients/:id", clinicAdmin, permit("patients.manage"), clinicPatients.validators.update, validate, clinicPatients.update);
+router.get("/clinic/patients", clinicStaff, clinicPatients.validators.list, validate, clinicPatients.list);
+router.get("/clinic/patients/:id", clinicStaff, clinicPatients.validators.id, validate, clinicPatients.detail);
+router.patch("/clinic/patients/:id", clinicStaff, permit("patients.manage"), clinicPatients.validators.update, validate, clinicPatients.update);
 // CA-8: clinic settings (C14).
 const clinicSettingsController = require("../controllers/clinicSettingsController");
 router.get("/clinic/settings", clinicAdmin, clinicSettingsController.get);
@@ -83,20 +83,31 @@ router.post("/clinic/settings/:section/reset", clinicAdmin, permit("clinic.profi
 // CA-9: dashboard charts and reports (C3, C13), this clinic only.
 router.get("/clinic/overview", clinicAdmin, clinicController.overview);
 const reportsController = require("../controllers/reportsController");
-router.get("/clinic/reports", clinicAdmin, reportsController.validators, validate, reportsController.clinicReport);
+router.get("/clinic/reports", clinicStaff, reportsController.validators, validate, reportsController.clinicReport);
 // CA-10: complaints and inquiries (C11), chat list (C12). Chat messages and announcements use /conversations/*.
 const clinicSupport = require("../controllers/clinicSupportController");
-router.get("/clinic/tickets", clinicAdmin, clinicSupport.validators.tickets, validate, clinicSupport.listTickets);
-router.get("/clinic/tickets/:id", clinicAdmin, clinicSupport.validators.id, validate, clinicSupport.ticketDetail);
-router.patch("/clinic/tickets/:id", clinicAdmin, clinicSupport.validators.update, validate, clinicSupport.updateTicket);
-router.post("/clinic/tickets/:id/messages", clinicAdmin, clinicSupport.validators.reply, validate, clinicSupport.replyTicket);
-router.get("/clinic/conversations", clinicAdmin, clinicSupport.validators.conversations, validate, clinicSupport.listConversations);
+router.get("/clinic/tickets", clinicStaff, clinicSupport.validators.tickets, validate, clinicSupport.listTickets);
+router.get("/clinic/tickets/:id", clinicStaff, clinicSupport.validators.id, validate, clinicSupport.ticketDetail);
+router.patch("/clinic/tickets/:id", clinicStaff, clinicSupport.validators.update, validate, clinicSupport.updateTicket);
+router.post("/clinic/tickets/:id/messages", clinicStaff, clinicSupport.validators.reply, validate, clinicSupport.replyTicket);
+router.get("/clinic/conversations", clinicStaff, clinicSupport.validators.conversations, validate, clinicSupport.listConversations);
+// RC: reception desk (also available to clinic admins). Day board, booking lists, next free times,
+// Patient ID recovery at the desk. The clinic routes above marked clinicStaff serve reception too.
+const reception = require("../controllers/receptionController");
+router.get("/clinic/board", clinicStaff, reception.validators.board, validate, reception.board);
+router.get("/clinic/colleagues", clinicMember, reception.colleagues);
+router.get("/clinic/booking-options", clinicStaff, reception.bookingOptions);
+router.get("/clinic/slots/next", clinicStaff, reception.validators.next, validate, reception.nextSlots);
+router.post("/clinic/patients/:id/verify-identity", clinicStaff, permit("patients.manage"), reception.validators.identity, validate, reception.verifyIdentity);
+router.post("/clinic/patients/:id/contact/send-code", clinicStaff, permit("patients.manage"), reception.validators.sendCode, validate, reception.sendContactCode);
+router.post("/clinic/patients/:id/contact/verify", clinicStaff, permit("patients.manage"), reception.validators.verifyCode, validate, reception.verifyContactCode);
+router.post("/clinic/patients/:id/resend-id", clinicStaff, permit("patients.manage"), reception.validators.resend, validate, reception.resendPatientId);
 // CA-6: appointments (C10). Changes use POST /appointments/:id/status, /cancel and /reschedule.
 const clinicAppointments = require("../controllers/clinicAppointmentsController");
-router.get("/clinic/appointments", clinicAdmin, clinicAppointments.validators.list, validate, clinicAppointments.list);
-router.get("/clinic/appointments/export", clinicAdmin, clinicAppointments.validators.list, validate, clinicAppointments.exportCsv);
-router.get("/clinic/appointments/:id", clinicAdmin, clinicAppointments.validators.id, validate, clinicAppointments.detail);
-router.get("/clinic/slots", clinicAdmin, clinicAppointments.validators.slots, validate, clinicAppointments.openSlots);
+router.get("/clinic/appointments", clinicStaff, clinicAppointments.validators.list, validate, clinicAppointments.list);
+router.get("/clinic/appointments/export", clinicStaff, clinicAppointments.validators.list, validate, clinicAppointments.exportCsv);
+router.get("/clinic/appointments/:id", clinicStaff, clinicAppointments.validators.id, validate, clinicAppointments.detail);
+router.get("/clinic/slots", clinicStaff, clinicAppointments.validators.slots, validate, clinicAppointments.openSlots);
 
 router.get("/specializations", listValidators, validate, master.listSpecializations);
 router.post("/specializations", admin, permit("specializations.manage"), master.validators.specialization, validate, master.createSpecialization);

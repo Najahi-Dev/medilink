@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Purpose: Start a chat with a clinic where I have booked (reception is told in app)
+  Access: Patient (own data only)
+url: "{{baseUrl}}/patient/conversations"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {"clinicId":"{{clinicId}}","subject":"Question","body":"Is there parking at the clinic?"}
+auth:
+  type: bearer
+  credentials:
+    token: "{{patientToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201,403,404]);});
+      const payload=pm.response.json();
+      pm.test('JSON envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');});
+    language: text/javascript
+order: 5109
