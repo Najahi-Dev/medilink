@@ -11,6 +11,7 @@ import type { Role } from "@/lib/types";
 import { apiGet } from "@/lib/backend/api";
 import { formatDateTime } from "@/lib/format";
 import { describeDevice } from "@/lib/user-agent";
+import { DoctorProfileForm, type DoctorProfile } from "@/components/doctor/profile/doctor-profile-form";
 
 type Me = {
   name: string;
@@ -21,6 +22,8 @@ type Me = {
   mfaEnabled?: boolean;
   backupCodesRemaining?: number;
   clinic?: { name: string; code: string } | null;
+  doctor?: DoctorProfile | null;
+  notificationPreferences?: { email: boolean; sms: boolean; inApp: boolean };
 };
 
 type Session = {
@@ -99,6 +102,19 @@ export async function ProfilePage({ role }: { role: Role }) {
           <Panel id="personal" icon={UserRound} title="Personal details">
             <PersonalDetailsForm name={account.name} email={account.email} mobile={account.mobile} />
           </Panel>
+
+          {role === "doctor" && account.doctor && (
+            <Panel id="doctor-profile" icon={ShieldCheck} title="Doctor profile">
+              <DoctorProfileForm
+                profile={account.doctor}
+                notificationPreferences={{
+                  email: account.notificationPreferences?.email ?? true,
+                  sms: account.notificationPreferences?.sms ?? true,
+                  inApp: account.notificationPreferences?.inApp ?? true,
+                }}
+              />
+            </Panel>
+          )}
 
           {role === "super_admin" && (
             <Panel id="two-step" icon={ShieldCheck} title="Two-step sign-in">
