@@ -7,10 +7,11 @@ import { FieldError } from "@/components/forms/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CameraScanButton } from "./camera-scanner";
 
 // Find an appointment by its QR (staff). A USB / Bluetooth desk scanner "types" the QR link and
-// presses Enter into this box; staff can also type the 8-character booking reference. Phones don't
-// need this: their camera opens the QR link directly.
+// presses Enter into this box; staff can also type the 8-character booking reference, or read the
+// QR with the device camera ("Scan with camera").
 
 /** The scan code or booking reference inside a scanned link or typed text, or null. */
 export function scanCodeOf(input: string) {
@@ -59,9 +60,12 @@ export function ScanLookup({ base, autoFocus = false, compact = false }: { base:
           />
         </div>
       </div>
-      <Button type="submit" variant="outline">
-        Open booking
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="outline">
+          Open booking
+        </Button>
+        <CameraScanButton isValid={(raw) => scanCodeOf(raw) !== null} onCode={(raw) => router.push(`${base}/scan/${scanCodeOf(raw)}`)} />
+      </div>
       <div className="basis-full">
         <FieldError id="scan-error" message={error} />
       </div>

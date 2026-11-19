@@ -9,6 +9,7 @@ import { FieldError } from "@/components/forms/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Segmented } from "@/components/forms/segmented";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 
@@ -100,19 +101,14 @@ export function DoctorProfileForm({
               <Input id="doctor-languages" value={languages} onChange={(event) => setLanguages(event.currentTarget.value)} placeholder="English, Sinhala" />
               <p className="text-sm text-muted-foreground">Separate languages with commas.</p>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="doctor-duration">Visit length</Label>
-              <select
-                id="doctor-duration"
-                value={duration}
-                onChange={(event) => setDuration(Number(event.currentTarget.value))}
-                className="h-12 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                {[15, 20, 30, 45, 60].map((minutes) => (
-                  <option key={minutes} value={minutes}>{minutes} minutes</option>
-                ))}
-              </select>
-            </div>
+            <Segmented
+              legend="Visit length (minutes)"
+              name="doctor-duration"
+              value={String(duration) as "15" | "20" | "30" | "45" | "60"}
+              onChange={(value) => setDuration(Number(value))}
+              options={[15, 20, 30, 45, 60].map((minutes) => ({ value: String(minutes) as "15" | "20" | "30" | "45" | "60", label: String(minutes) }))}
+              className="tabular"
+            />
           </div>
 
           <fieldset>

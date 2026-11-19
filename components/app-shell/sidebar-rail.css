@@ -1,0 +1,38 @@
+/* Collapsed (icon-only) desktop sidebar. <html data-sidebar="collapsed"> (lib/sidebar.ts) switches it;
+   the rules apply only inside the desktop sidebar, marked data-rail, so the phone drawer that
+   shows the same menu never collapses. Elements opt in with data attributes:
+     data-rail-hide    hidden while collapsed
+     data-rail-show    shown only while collapsed
+     data-rail-sr      kept for screen readers only while collapsed (labels)
+     data-rail-center  content centred, no side padding while collapsed
+     data-rail-stack   a row that stacks into a column while collapsed */
+
+[data-rail] {
+  transition: width 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-rail] { transition: none; }
+}
+
+[data-rail] [data-rail-show] { display: none; }
+
+[data-sidebar="collapsed"] [data-rail] { width: 4.75rem; }
+[data-sidebar="collapsed"] [data-rail] [data-rail-hide] { display: none !important; }
+[data-sidebar="collapsed"] [data-rail] [data-rail-show] { display: block !important; }
+[data-sidebar="collapsed"] [data-rail] [data-rail-sr] {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+[data-sidebar="collapsed"] [data-rail] [data-rail-center] {
+  justify-content: center !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+[data-sidebar="collapsed"] [data-rail] [data-rail-stack] { flex-direction: column; }

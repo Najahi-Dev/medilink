@@ -31,10 +31,12 @@ export function SignOutButton({ className, signInPath = "/login" }: { className?
       variant="ghost"
       onClick={signOut}
       disabled={pending}
+      title="Sign out"
+      data-rail-center
       className={cn("w-full justify-start gap-3 px-3 text-muted-foreground", className)}
     >
       <LogOut className="size-5" aria-hidden />
-      {pending ? "Signing out…" : "Sign out"}
+      <span data-rail-sr>{pending ? "Signing out…" : "Sign out"}</span>
     </Button>
   );
 }

@@ -11,7 +11,9 @@ import { NotificationBell } from "./notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RouteLoading } from "./route-loading";
 import { NavLinks } from "./nav-links";
-import { PatientTabs } from "./patient-tabs";
+import { BottomTabs } from "./bottom-tabs";
+import { SidebarToggle } from "./sidebar-toggle";
+import "./sidebar-rail.css";
 import { SignOutButton } from "./sign-out-button";
 import { UserMenu } from "./user-menu";
 
@@ -22,13 +24,14 @@ import { UserMenu } from "./user-menu";
 export function AppShell({ role, children }: { role: Role; children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-1 bg-background">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-card lg:flex print:hidden">
+      <aside data-rail className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-x-hidden border-r bg-card lg:flex print:hidden">
         <Brand role={role} />
         <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain p-3 pb-10 scrollbar-none [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]">
           <NavLinks role={role} />
         </nav>
-        <div className="border-t p-3">
-          <SignOutButton signInPath={role === "patient" ? "/patient-login" : "/login"} />
+        <div data-rail-stack className="flex items-center gap-1 border-t p-3">
+          <SignOutButton className="min-w-0 flex-1" signInPath={role === "patient" ? "/patient-login" : "/login"} />
+          <SidebarToggle />
         </div>
       </aside>
 
@@ -56,15 +59,15 @@ export function AppShell({ role, children }: { role: Role; children: React.React
         <main
           className={cn(
             "mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 print:max-w-none print:p-0",
-            // Room for the patient's bottom tabs below lg.
-            role === "patient" && "pb-28 sm:pb-28 lg:pb-8",
+            // Room for the bottom tab bar below lg.
+            "pb-28 sm:pb-28 lg:pb-8",
           )}
         >
           <Suspense fallback={<PageSkeleton />}>
             <RoleGate role={role}>{children}</RoleGate>
           </Suspense>
         </main>
-        {role === "patient" && <PatientTabs />}
+        <BottomTabs role={role} />
       </div>
     </div>
   );
@@ -75,10 +78,16 @@ function Brand({ role }: { role: Role }) {
     <Link
       href={ROLE_HOME[role]}
       aria-label={`MediLink home (${ROLE_LABEL[role]})`}
+      data-rail-center
       className="flex h-16 shrink-0 items-center gap-2 border-b px-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
-      <Logo title={null} className="h-5 min-w-0" />
-      <span aria-hidden className="ml-auto shrink-0 rounded-full whitespace-nowrap bg-brand-soft px-2 py-0.5 font-sans text-xs font-semibold tracking-[0.02em] text-primary">
+      <span data-rail-hide className="min-w-0">
+        <Logo title={null} className="h-5 min-w-0" />
+      </span>
+      <span data-rail-show>
+        <LogoMark className="h-6 w-auto" />
+      </span>
+      <span data-rail-hide aria-hidden className="ml-auto shrink-0 rounded-full whitespace-nowrap bg-brand-soft px-2 py-0.5 font-sans text-xs font-semibold tracking-[0.02em] text-primary">
         {ROLE_LABEL[role]}
       </span>
     </Link>

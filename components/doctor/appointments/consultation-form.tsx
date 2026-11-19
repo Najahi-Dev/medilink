@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FieldError } from "@/components/forms/field-error";
 import { PageHeader } from "@/components/page-parts";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
@@ -202,7 +203,7 @@ export function ConsultationForm({ appointmentId, initial }: { appointmentId: st
         <aside className="space-y-4 rounded-xl border border-border bg-card p-5">
           <div className="space-y-2">
             <Label htmlFor="follow-up">Follow-up date <span className="font-normal text-muted-foreground">(optional)</span></Label>
-            <Input id="follow-up" type="date" value={followUpAt} onChange={(event) => setFollowUpAt(event.currentTarget.value)} className="tabular" />
+            <DateField id="follow-up" value={followUpAt} onValueChange={(value) => setFollowUpAt(value)} className="tabular" />
           </div>
           <label className="flex min-h-12 cursor-pointer items-start gap-3">
             <input

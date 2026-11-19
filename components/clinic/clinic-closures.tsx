@@ -8,6 +8,7 @@ import { FormMessage } from "@/components/auth/form-message";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FieldError } from "@/components/forms/field-error";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
@@ -117,12 +118,11 @@ export function ClinicClosures({ clinic }: { clinic: MyClinic }) {
         <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
           <div className="min-w-0 space-y-2">
             <Label htmlFor="closure-date">Date</Label>
-            <Input
+            <DateField
               id="closure-date"
-              type="date"
               min={clinic.today}
               value={date}
-              onChange={(e) => setDate(e.currentTarget.value)}
+              onValueChange={(value) => setDate(value)}
               className="tabular"
               aria-invalid={dateError ? true : undefined}
               aria-describedby={dateError ? "closure-date-error" : undefined}

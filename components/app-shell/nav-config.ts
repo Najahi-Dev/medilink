@@ -97,6 +97,69 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
 };
 
+/** One bottom tab (phones). `also` lists other paths that light this tab up. */
+export type BottomTab = { href: string; label: string; icon: LucideIcon; also?: string[] };
+
+/**
+ * Bottom tab bar below lg (components/app-shell/bottom-tabs.tsx): each role's most used places,
+ * labels short enough for five tabs on a 320 px phone. `more` adds a "More" tab that opens the
+ * full menu drawer.
+ */
+export const BOTTOM_TABS: Record<Role, { tabs: BottomTab[]; more: boolean }> = {
+  patient: {
+    more: false,
+    tabs: [
+      { href: "/patient", label: "Home", icon: House },
+      { href: "/patient/doctors", label: "Doctors", icon: Search, also: ["/patient/book"] },
+      { href: "/patient/appointments", label: "Visits", icon: CalendarDays },
+      { href: "/patient/messages", label: "Messages", icon: MessagesSquare },
+      { href: "/patient/profile", label: "Profile", icon: UserRound },
+    ],
+  },
+  doctor: {
+    more: true,
+    tabs: [
+      { href: "/doctor", label: "Today", icon: LayoutDashboard },
+      { href: "/doctor/appointments", label: "Bookings", icon: CalendarDays },
+      { href: "/doctor/scan", label: "Scan", icon: QrCode },
+      { href: "/doctor/availability", label: "Hours", icon: CalendarClock },
+    ],
+  },
+  reception: {
+    more: true,
+    tabs: [
+      { href: "/reception", label: "Today", icon: LayoutDashboard },
+      { href: "/reception/book", label: "Book", icon: CalendarPlus },
+      { href: "/reception/scan", label: "Scan", icon: QrCode },
+      { href: "/reception/patients", label: "Patients", icon: Users },
+    ],
+  },
+  clinic_admin: {
+    more: true,
+    tabs: [
+      { href: "/admin", label: "Home", icon: LayoutDashboard },
+      { href: "/admin/appointments", label: "Bookings", icon: CalendarDays },
+      { href: "/admin/patients", label: "Patients", icon: Users },
+      { href: "/admin/chat", label: "Chat", icon: MessagesSquare },
+    ],
+  },
+  super_admin: {
+    more: true,
+    tabs: [
+      { href: "/super-admin", label: "Overview", icon: LayoutDashboard },
+      { href: "/super-admin/clinics", label: "Clinics", icon: Building2 },
+      { href: "/super-admin/users", label: "Users", icon: Users },
+      { href: "/super-admin/reports", label: "Reports", icon: BarChart3 },
+    ],
+  },
+};
+
+/** Screens with their own fixed bottom action bar: the tabs step aside there. */
+export const TABS_HIDDEN_ON = ["/patient/book", "/reception/book", "/super-admin/users/roles"];
+
+/** Window event the "More" tab sends to open the menu drawer (MobileNav listens). */
+export const OPEN_MENU_EVENT = "medilink:open-menu";
+
 /** The nav item for a path: exact match, else the longest prefix (so /x/y highlights /x/y, not /x). */
 export function activeItem(role: Role, pathname: string) {
   const items = NAV[role];

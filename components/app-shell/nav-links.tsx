@@ -45,9 +45,12 @@ function NavList({ role, onNavigate, activeHref }: Props & { activeHref: string 
         return (
           <div key={section.group ?? `top-${index}`} role={section.group ? "group" : undefined} aria-labelledby={headingId}>
             {section.group && (
-              <p id={headingId} className="px-3 pb-1.5 text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">
-                {section.group}
-              </p>
+              <>
+                <p id={headingId} data-rail-sr className="px-3 pb-1.5 text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">
+                  {section.group}
+                </p>
+                <span data-rail-show aria-hidden className="mx-3 mb-2 h-px bg-border" />
+              </>
             )}
             <NavItems items={section.items} activeHref={activeHref} onNavigate={onNavigate} />
           </div>
@@ -68,6 +71,8 @@ function NavItems({ items, activeHref, onNavigate }: { items: NavItem[]; activeH
               href={href}
               onClick={onNavigate}
               aria-current={current ? "page" : undefined}
+              title={label}
+              data-rail-center
               className={cn(
                 "flex h-12 items-center gap-3 rounded-lg px-3 text-base font-medium text-muted-foreground transition-colors pointer-fine:h-10 pointer-fine:text-sm",
                 "hover:bg-muted hover:text-foreground",
@@ -79,7 +84,7 @@ function NavItems({ items, activeHref, onNavigate }: { items: NavItem[]; activeH
               )}
             >
               <Icon className="size-5 shrink-0" aria-hidden />
-              <span className="truncate">{label}</span>
+              <span data-rail-sr className="truncate">{label}</span>
             </Link>
           </li>
         );

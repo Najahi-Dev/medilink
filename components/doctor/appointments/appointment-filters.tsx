@@ -2,11 +2,13 @@
 
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateField } from "@/components/forms/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/forms/searchable-select";
+import { Segmented } from "@/components/forms/segmented";
 
 const statusOptions = [
-  ["all", "All statuses"],
   ["pending", "Pending"],
   ["confirmed", "Confirmed"],
   ["arrived", "Arrived"],
@@ -51,8 +53,8 @@ export function AppointmentFilters({
   return (
     <section className="rounded-xl border border-border bg-card p-4 shadow-sm" aria-label="Appointment filters">
       <div className={view === "list"
-        ? "grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_1fr_1fr_1fr_1fr]"
-        : "grid gap-3 md:grid-cols-[minmax(0,1.4fr)_1fr_1fr]"}>
+        ? "grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))_minmax(15rem,1.1fr)]"
+        : "grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(15rem,1fr)]"}>
         <div className="min-w-0 space-y-2">
           <Label htmlFor="appointment-query">Patient</Label>
           <div className="relative">
@@ -71,40 +73,37 @@ export function AppointmentFilters({
           <>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="appointment-from">From</Label>
-              <Input id="appointment-from" type="date" value={from} onChange={(event) => setFrom(event.currentTarget.value)} className="tabular" />
+              <DateField id="appointment-from" value={from} onValueChange={(value) => setFrom(value)} className="tabular" />
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="appointment-to">To</Label>
-              <Input id="appointment-to" type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.currentTarget.value)} className="tabular" />
+              <DateField id="appointment-to" value={to} min={from || undefined} onValueChange={(value) => setTo(value)} className="tabular" />
             </div>
           </>
         )}
 
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor="appointment-status">Status</Label>
-          <select
-            id="appointment-status"
-            value={status}
-            onChange={(event) => setStatus(event.currentTarget.value)}
-            className="h-12 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-fine:h-11"
-          >
-            {statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </div>
+        <SearchableSelect
+          id="appointment-status"
+          label="Status"
+          options={statusOptions.map(([value, label]) => ({ value, label }))}
+          value={status === "all" ? "" : status}
+          onChange={(value) => setStatus(value || "all")}
+          allLabel="All statuses"
+          searchPlaceholder="Search statuses…"
+          emptyText="No status matches"
+        />
 
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor="appointment-type">Type</Label>
-          <select
-            id="appointment-type"
-            value={type}
-            onChange={(event) => setType(event.currentTarget.value)}
-            className="h-12 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-fine:h-11"
-          >
-            <option value="all">All types</option>
-            <option value="in_person">In-person</option>
-            <option value="online">Online</option>
-          </select>
-        </div>
+        <Segmented
+          legend="Type"
+          name="appointment-type"
+          value={type as "all" | "in_person" | "online"}
+          onChange={setType}
+          options={[
+            { value: "all", label: "All" },
+            { value: "in_person", label: "In person" },
+            { value: "online", label: "Video" },
+          ]}
+        />
       </div>
 
       {activeFilters > 0 && (

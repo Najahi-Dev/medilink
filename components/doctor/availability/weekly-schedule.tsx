@@ -9,7 +9,7 @@ import { AffectedAppointmentsDialog } from "@/components/clinic/affected-appoint
 import type { Affected } from "@/components/clinic/types";
 import { FormMessage } from "@/components/auth/form-message";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TimeField } from "@/components/forms/date-time-picker";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatCount, formatClockTime, formatDayOfWeek } from "@/lib/format";
@@ -213,21 +213,19 @@ export function WeeklySchedule({ initial }: { initial: WeeklyAvailability }) {
                     <div className="space-y-2">
                       {row.sessions.map((session) => (
                         <div key={session.key} className="flex flex-wrap items-center gap-2">
-                          <Input
-                            type="time"
+                          <TimeField
                             aria-label={`${day} session start`}
-                            step={900}
+                            stepMinutes={15}
                             value={session.startTime}
-                            onChange={(event) => updateSession(row.dayOfWeek, session.key, { startTime: event.currentTarget.value })}
+                            onValueChange={(value) => updateSession(row.dayOfWeek, session.key, { startTime: value })}
                             className="min-w-0 flex-1 tabular sm:max-w-36"
                           />
                           <span className="text-muted-foreground" aria-hidden>to</span>
-                          <Input
-                            type="time"
+                          <TimeField
                             aria-label={`${day} session end`}
-                            step={900}
+                            stepMinutes={15}
                             value={session.endTime}
-                            onChange={(event) => updateSession(row.dayOfWeek, session.key, { endTime: event.currentTarget.value })}
+                            onValueChange={(value) => updateSession(row.dayOfWeek, session.key, { endTime: value })}
                             className="min-w-0 flex-1 tabular sm:max-w-36"
                           />
                           <Button
