@@ -37,6 +37,8 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
   --color-primary-strong: var(--primary-strong);
+  --color-qr-fg: var(--qr-fg);
+  --color-qr-bg: var(--qr-bg);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -94,6 +96,9 @@
   --primary-foreground: #ffffff;
   /* Primary, one step deeper (sky-800): brand-coloured text on brand tints stays above 4.5:1. */
   --primary-strong: #075985;
+  /* QR codes stay dark on light in both themes, or many scanners can't read them. */
+  --qr-fg: #0f172a;
+  --qr-bg: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
@@ -162,6 +167,8 @@
   --primary: #38bdf8;
   --primary-foreground: #082f49;
   --primary-strong: #38bdf8;
+  --qr-fg: #0f172a;
+  --qr-bg: #ffffff;
   --secondary: #1e293b;
   --secondary-foreground: #f1f5f9;
   --muted: #1e293b;

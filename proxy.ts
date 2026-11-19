@@ -2,6 +2,7 @@ import { decodeJwt } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_TOKEN_SKEW_SEC, COOKIE } from "@/lib/auth/config";
 import { ROLE_HOME, fromBackendRole, roleForPath } from "@/lib/auth/roles";
+import type { Role } from "@/lib/types";
 
 // First line of defence for page routing (Next 16 `proxy`, formerly `middleware`).
 //
@@ -15,6 +16,8 @@ import { ROLE_HOME, fromBackendRole, roleForPath } from "@/lib/auth/roles";
 //  • signed in on a sign-in page              → that user's own area
 
 const SIGN_IN_PAGES = ["/login", "/patient-login", "/forgot-password", "/register", "/recover-id"];
+/** Where each role sees a scanned appointment QR (super admins have no clinic, so none). */
+const SCAN_AREA: Partial<Record<Role, string>> = { reception: "/reception", clinic_admin: "/admin", doctor: "/doctor", patient: "/patient" };
 
 function readAccess(req: NextRequest) {
   const token = req.cookies.get(COOKIE.access)?.value;
@@ -39,6 +42,20 @@ export function proxy(req: NextRequest) {
     const refresh = new URL("/api/auth/refresh", req.url);
     refresh.searchParams.set("next", "/change-password");
     return NextResponse.redirect(refresh);
+  }
+
+  // An appointment QR (<site>/scan/<code>): open it in the scanner's own area. Signed out: sign in
+  // first, then come back here.
+  if (pathname.startsWith("/scan/")) {
+    if (!session) {
+      const refresh = new URL("/api/auth/refresh", req.url);
+      refresh.searchParams.set("next", pathname);
+      return NextResponse.redirect(refresh);
+    }
+    if (mustChange) return NextResponse.redirect(new URL("/change-password", req.url));
+    const area = SCAN_AREA[session.role];
+    const code = pathname.slice("/scan/".length).replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+    return NextResponse.redirect(new URL(area && code ? `${area}/scan/${code}` : ROLE_HOME[session.role], req.url));
   }
 
   if (SIGN_IN_PAGES.includes(pathname)) {
@@ -71,6 +88,7 @@ export const config = {
     "/register",
     "/recover-id",
     "/change-password",
+    "/scan/:path*",
     "/patient/:path*",
     "/doctor/:path*",
     "/reception/:path*",

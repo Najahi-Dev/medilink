@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { WelcomeScreen } from "@/components/brand/welcome-screen";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CircleCheck, Mail, MessageSquareText, ShieldCheck, UserRound } from "lucide-react";
+import { ArrowRight, Lock, ShieldCheck, UserRound } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
+import { useSmsEnabled } from "@/lib/use-sms-enabled";
 import { useCountdown } from "@/lib/use-countdown";
+import { ChannelPicker } from "./channel-picker";
 import { FormMessage } from "./form-message";
 import { OtpInput, type OtpInputHandle } from "./otp-input";
 
@@ -20,10 +23,29 @@ import { OtpInput, type OtpInputHandle } from "./otp-input";
 type Channel = "sms" | "email";
 const RESEND_SECONDS = 60; // matches the backend's OTP_RESEND_COOLDOWN_SECONDS default
 
-const CHANNELS: { value: Channel; label: string; icon: typeof Mail }[] = [
-  { value: "sms", label: "Text message (SMS)", icon: MessageSquareText },
-  { value: "email", label: "Email", icon: Mail },
-];
+
+/** "Step 1 of 2" above the heading. */
+function StepLabel({ n }: { n: 1 | 2 }) {
+  return (
+    <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">
+      <span className="flex gap-1" aria-hidden>
+        <span className="h-1.5 w-6 rounded-full bg-primary" />
+        <span className={cn("h-1.5 w-6 rounded-full", n === 2 ? "bg-primary" : "bg-border-strong")} />
+      </span>
+      Step <span className="tabular">{n}</span> of <span className="tabular">2</span>
+    </p>
+  );
+}
+
+/** Calm reassurance under each step. */
+function SecureNote() {
+  return (
+    <p className="flex items-start gap-2 border-t pt-4 text-xs text-muted-foreground">
+      <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <span>No password needed. Each code works once and expires in a few minutes. MediLink never asks for your code by phone.</span>
+    </p>
+  );
+}
 
 const message = (err: unknown) =>
   err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.";
@@ -34,7 +56,10 @@ export function PatientLoginForm() {
 
   const [step, setStep] = useState<"id" | "code">("id");
   const [patientId, setPatientId] = useState("");
-  const [channel, setChannel] = useState<Channel>("sms");
+  const [chosen, setChosen] = useState<Channel>("sms");
+  // While SMS is switched off, codes go by email and the SMS choice is hidden.
+  const smsOn = useSmsEnabled();
+  const channel: Channel = smsOn === false ? "email" : chosen;
   const [destination, setDestination] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [remember, setRemember] = useState(false);
@@ -114,9 +139,12 @@ export function PatientLoginForm() {
   if (step === "code") {
     return (
       <form onSubmit={verify} noValidate className="space-y-5">
-        <div>
-          <ShieldCheck className="size-8 text-brand" aria-hidden />
-          <h1 ref={heading} tabIndex={-1} className="mt-3 text-2xl leading-tight font-bold tracking-[-0.02em] outline-none">
+        <div className="space-y-3">
+          <StepLabel n={2} />
+          <span className="flex size-12 items-center justify-center rounded-xl bg-brand-soft text-primary-strong" aria-hidden>
+            <ShieldCheck className="size-6" />
+          </span>
+          <h1 ref={heading} tabIndex={-1} className="text-2xl leading-tight font-bold tracking-[-0.02em] outline-none">
             Enter the code we sent
           </h1>
           <p className="mt-1 text-muted-foreground">
@@ -166,6 +194,7 @@ export function PatientLoginForm() {
             Change how I get the code
           </Button>
         </div>
+        <SecureNote />
       </form>
     );
   }
@@ -179,13 +208,23 @@ export function PatientLoginForm() {
       noValidate
       className="space-y-5"
     >
-      <div>
-        <UserRound className="size-8 text-brand" aria-hidden />
-        <h1 className="mt-3 text-2xl leading-tight font-bold tracking-[-0.02em]">Patient sign in</h1>
-        <p className="mt-1 text-muted-foreground">Use the 8-digit Patient ID we gave you when you registered.</p>
+      <div className="space-y-3">
+        <StepLabel n={1} />
+        <span className="flex size-12 items-center justify-center rounded-xl bg-brand-soft text-primary-strong" aria-hidden>
+          <UserRound className="size-6" />
+        </span>
+        <div>
+          <h1 className="text-2xl leading-tight font-bold tracking-[-0.02em]">Sign in to MediLink</h1>
+          <p className="mt-1 text-muted-foreground">For patients. Enter your Patient ID and we&apos;ll send you a one-time code.</p>
+        </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="patient-id">Patient ID</Label>
+        <div className="flex items-baseline justify-between gap-3">
+          <Label htmlFor="patient-id">Patient ID</Label>
+          <Link href="/recover-id" className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            Forgot it?
+          </Link>
+        </div>
         <Input
           ref={idRef}
           id="patient-id"
@@ -194,37 +233,23 @@ export function PatientLoginForm() {
           inputMode="numeric"
           autoComplete="username"
           placeholder="12345678"
-          className="tabular tracking-[0.2em]"
+          maxLength={8}
+          className="h-14 font-mono text-xl tracking-[0.3em] tabular pointer-fine:h-14"
           aria-invalid={!!error || undefined}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={error ? `${errorId} patient-id-hint` : "patient-id-hint"}
         />
+        <p id="patient-id-hint" className="text-sm text-muted-foreground">
+          8 digits, from your registration email or text message.
+        </p>
       </div>
-      <fieldset>
-        <legend className="mb-2 text-base font-semibold">Send my code by</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {CHANNELS.map(({ value, label, icon: Icon }) => (
-            <label
-              key={value}
-              className={cn(
-                "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-border-strong bg-card p-3",
-                "hover:border-brand hover:bg-accent",
-                "has-checked:border-2 has-checked:border-primary has-checked:bg-brand-soft",
-                "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
-              )}
-            >
-              <input type="radio" name="channel" value={value} checked={channel === value} onChange={() => setChannel(value)} className="sr-only" />
-              <Icon className="size-5 shrink-0 text-brand" aria-hidden />
-              <span className="flex-1 font-medium">{label}</span>
-              {channel === value && <CircleCheck className="size-5 shrink-0 text-primary" aria-hidden />}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <ChannelPicker name="channel" value={channel} onChange={setChosen} smsAvailable={smsOn !== false} />
       <FormMessage id={errorId} error={error} />
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending && <Loader size="sm" label="Sending code" className="text-current" />}
-        {pending ? "Sending…" : "Send code"}
+        {pending ? "Sending code…" : "Continue"}
+        {!pending && <ArrowRight aria-hidden />}
       </Button>
+      <SecureNote />
     </form>
   );
 }

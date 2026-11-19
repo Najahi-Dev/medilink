@@ -3,6 +3,7 @@ const authRoutes = require("./authRoutes");
 const masterRoutes = require("./masterRoutes");
 const appointmentRoutes = require("./appointmentRoutes");
 const workflowRoutes = require("./workflowRoutes");
+const patientRoutes = require("./patientRoutes");
 
 const { maintenance } = require("../middleware/maintenance");
 
@@ -13,5 +14,6 @@ router.use("/auth", authRoutes);
 router.use("/", masterRoutes);
 router.use("/", appointmentRoutes);
 router.use("/", workflowRoutes);
+router.use("/", patientRoutes);
 
 module.exports = router;

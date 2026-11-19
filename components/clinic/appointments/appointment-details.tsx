@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarX2, CheckCheck, CircleAlert, Eye, LogIn, Stethoscope, UserX } from "lucide-react";
+import { Banknote, CalendarClock, CalendarX2, CheckCheck, CircleAlert, CreditCard, Eye, LogIn, Printer, Stethoscope, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { FormMessage } from "@/components/auth/form-message";
@@ -10,7 +10,7 @@ import { VisitStatusBadge, visitStatusLabel, type VisitStatus } from "@/componen
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FieldError } from "@/components/forms/field-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,7 +22,8 @@ import { dayKeyIn, formatDateTimeIn, formatTimeIn } from "@/lib/format-zoned";
 import { REQUESTED_BY, SOURCE_LABEL, type AppointmentDetail, type AppointmentRow } from "./types";
 
 // One appointment (C10) in a side panel: who, when, history, payments, and what the clinic can do
-// next. Changes go through POST /appointments/:id/status, /cancel and /reschedule.
+// next. Changes go through POST /appointments/:id/status, /cancel and /reschedule. At the front
+// desk (`desk`, RC-5) it also takes a cash or card payment (POST /payments) and prints the slip.
 
 const OPEN: VisitStatus[] = ["pending", "confirmed", "arrived", "in_progress"];
 
@@ -35,7 +36,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-export function AppointmentDetails({ row, timezone, today }: { row: AppointmentRow; timezone: string; today: string }) {
+type RowLike = Pick<AppointmentRow, "id" | "startsAt"> & { patient: { name: string } | null };
+
+export function AppointmentDetails({ row, timezone, today, desk = false, manage = false }: { row: RowLike; timezone: string; today: string; desk?: boolean; manage?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<AppointmentDetail | null>(null);
@@ -74,9 +77,17 @@ export function AppointmentDetails({ row, timezone, today }: { row: AppointmentR
         else setData(null);
       }}
     >
-      <SheetTrigger render={<Button variant="ghost" size="sm" className="h-12 pointer-fine:h-9" aria-label={`View ${row.patient?.name ?? "appointment"} at ${formatDateTimeIn(row.startsAt, timezone)}`} />}>
+      <SheetTrigger
+        render={
+          manage ? (
+            <Button variant="outline" size="lg" className="justify-start" />
+          ) : (
+            <Button variant="ghost" size="sm" className="h-12 pointer-fine:h-9" aria-label={`View ${row.patient?.name ?? "appointment"} at ${formatDateTimeIn(row.startsAt, timezone)}`} />
+          )
+        }
+      >
         <Eye aria-hidden />
-        View
+        {manage ? "Manage booking" : "View"}
       </SheetTrigger>
       <SheetContent title={row.patient?.name ?? "Appointment"} description={<span className="tabular">{formatDateTimeIn(row.startsAt, timezone)} · clinic time</span>}>
         {loadError ? (
@@ -144,6 +155,31 @@ export function AppointmentDetails({ row, timezone, today }: { row: AppointmentR
                   )}
                   {["pending", "confirmed"].includes(a.status) && <RescheduleButton appointment={a} timezone={timezone} today={today} onDone={refresh} />}
                   {["pending", "confirmed", "arrived"].includes(a.status) && <CancelButton appointment={a} onDone={refresh} />}
+                </div>
+              </section>
+            )}
+
+            {desk && (
+              <section aria-labelledby={`desk-${a.id}`} className="space-y-2">
+                <h3 id={`desk-${a.id}`} className="text-base font-semibold">
+                  At the desk
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {a.service && a.service.price > 0 && !["cancelled", "no_show"].includes(a.status) && !a.payments.some((p) => p.status === "paid") && (
+                    <PaymentButton appointment={a} onDone={refresh} />
+                  )}
+                  {!["cancelled", "no_show"].includes(a.status) && (
+                    <a
+                      href={`/reception/slip/${a.id}`}
+                      target="_blank"
+                      rel="noopener"
+                      className={cn(buttonVariants({ variant: "outline", size: "lg" }), "justify-start")}
+                    >
+                      <Printer aria-hidden className="text-brand" />
+                      Print slip
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  )}
                 </div>
               </section>
             )}
@@ -234,6 +270,7 @@ export function AppointmentDetails({ row, timezone, today }: { row: AppointmentR
 function CancelButton({ appointment, onDone }: { appointment: AppointmentDetail; onDone: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [requestedBy, setRequestedBy] = useState<"patient" | "clinic" | "">("");
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -241,11 +278,12 @@ function CancelButton({ appointment, onDone }: { appointment: AppointmentDetail;
 
   const submit = async () => {
     setSubmitted(true);
+    if (!requestedBy) return document.getElementById(`cancel-by-${appointment.id}-patient`)?.focus();
     if (invalid) return document.getElementById(`cancel-reason-${appointment.id}`)?.focus();
     setPending(true);
     setError(null);
     try {
-      await apiFetch(`/api/v1/appointments/${appointment.id}/cancel`, { method: "POST", json: { reason: reason.trim() } });
+      await apiFetch(`/api/v1/appointments/${appointment.id}/cancel`, { method: "POST", json: { reason: reason.trim(), requestedBy } });
       toast.success("Appointment cancelled", { description: "The patient has been told." });
       setOpen(false);
       await onDone();
@@ -268,6 +306,24 @@ function CancelButton({ appointment, onDone }: { appointment: AppointmentDetail;
             <DialogTitle>Cancel this appointment?</DialogTitle>
             <DialogDescription>{appointment.patient?.name ?? "The patient"} is told by notification, email or SMS, with your reason.</DialogDescription>
           </DialogHeader>
+          <fieldset aria-describedby={submitted && !requestedBy ? `cancel-by-${appointment.id}-error` : undefined}>
+            <legend className="mb-2 text-sm font-medium">Who asked to cancel?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["patient", "clinic"] as const).map((v) => (
+                <label
+                  key={v}
+                  className={cn(
+                    "flex h-12 cursor-pointer items-center justify-center rounded-lg border text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+                    requestedBy === v ? "border-2 border-primary bg-brand-soft text-primary" : "border-border-strong bg-card hover:bg-accent",
+                  )}
+                >
+                  <input id={`cancel-by-${appointment.id}-${v}`} type="radio" name={`cancel-by-${appointment.id}`} className="sr-only" checked={requestedBy === v} onChange={() => setRequestedBy(v)} />
+                  {v === "patient" ? "The patient" : "The clinic"}
+                </label>
+              ))}
+            </div>
+            <FieldError id={`cancel-by-${appointment.id}-error`} message={submitted && !requestedBy ? "Choose who asked to cancel." : null} />
+          </fieldset>
           <div className="space-y-2">
             <Label htmlFor={`cancel-reason-${appointment.id}`}>Reason</Label>
             <textarea
@@ -290,6 +346,85 @@ function CancelButton({ appointment, onDone }: { appointment: AppointmentDetail;
             <Button variant="destructive" size="lg" onClick={submit} disabled={pending}>
               {pending && <Loader size="sm" label="Cancelling" className="text-current" />}
               Cancel appointment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function PaymentButton({ appointment, onDone }: { appointment: AppointmentDetail; onDone: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [method, setMethod] = useState<"cash" | "card">("cash");
+  const [reference, setReference] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const amount = appointment.service?.price ?? 0;
+
+  const submit = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      await apiFetch("/api/v1/payments", { method: "POST", json: { appointmentId: appointment.id, amount, method, ...(reference.trim() && { reference: reference.trim() }) } });
+      toast.success("Payment recorded", { description: `${formatMoneyIn(amount, "LKR")} by ${method}.` });
+      setOpen(false);
+      await onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <>
+      <Button variant="outline" size="lg" className="justify-start" onClick={() => setOpen(true)}>
+        <Banknote aria-hidden className="text-brand" />
+        Take payment
+      </Button>
+      <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Take payment</DialogTitle>
+            <DialogDescription>
+              {appointment.service?.name}: <span className="font-semibold text-foreground tabular">{formatMoneyIn(amount, "LKR")}</span>
+            </DialogDescription>
+          </DialogHeader>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">Paid by</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["cash", "card"] as const).map((v) => (
+                <label
+                  key={v}
+                  className={cn(
+                    "flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+                    method === v ? "border-2 border-primary bg-brand-soft text-primary" : "border-border-strong bg-card hover:bg-accent",
+                  )}
+                >
+                  <input type="radio" name={`pay-method-${appointment.id}`} className="sr-only" checked={method === v} onChange={() => setMethod(v)} />
+                  {v === "cash" ? <Banknote className="size-4" aria-hidden /> : <CreditCard className="size-4" aria-hidden />}
+                  {v === "cash" ? "Cash" : "Card"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {method === "card" && (
+            <div className="space-y-2">
+              <Label htmlFor={`pay-ref-${appointment.id}`}>
+                Card receipt number <span className="font-normal text-muted-foreground">(optional)</span>
+              </Label>
+              <Input id={`pay-ref-${appointment.id}`} value={reference} maxLength={200} onChange={(e) => setReference(e.currentTarget.value)} autoComplete="off" />
+            </div>
+          )}
+          <FormMessage id={`pay-${appointment.id}-message`} error={error} />
+          <DialogFooter>
+            <Button variant="outline" size="lg" onClick={() => setOpen(false)} disabled={pending}>
+              Not now
+            </Button>
+            <Button size="lg" onClick={submit} disabled={pending}>
+              {pending && <Loader size="sm" label="Saving" className="text-current" />}
+              Record payment
             </Button>
           </DialogFooter>
         </DialogContent>

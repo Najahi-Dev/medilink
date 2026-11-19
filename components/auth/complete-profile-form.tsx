@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Building2, Video } from "lucide-react";
 import { cn } from "cn";
 import { ChoiceCards } from "@/components/forms/choice-cards";
@@ -54,7 +55,8 @@ const SECTION_TITLE = "text-base font-semibold";
 const TEXTAREA =
   "min-h-28 w-full rounded-lg border border-input bg-card px-3.5 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
-export function CompleteProfileForm({ profile, clinics }: { profile: PatientProfile; clinics: ClinicOption[] }) {
+/** `welcome`: first sign-in (P3), saves and goes home, can be skipped. `edit`: the profile page (P16), stays put. */
+export function CompleteProfileForm({ profile, clinics, mode = "welcome" }: { profile: PatientProfile; clinics: ClinicOption[]; mode?: "welcome" | "edit" }) {
   const router = useRouter();
   const [name, setName] = useState(profile.name ?? "");
   const [dob, setDob] = useState<DateParts>(fromIsoDate(profile.dateOfBirth));
@@ -108,8 +110,14 @@ export function CompleteProfileForm({ profile, clinics }: { profile: PatientProf
           medicalNotes: notes.trim(),
         },
       });
-      router.replace("/patient");
-      router.refresh();
+      if (mode === "edit") {
+        toast.success("Profile saved");
+        setPending(false);
+        router.refresh();
+      } else {
+        router.replace("/patient");
+        router.refresh();
+      }
     } catch (err) {
       setError(err instanceof ApiError ? (err.status === 422 ? "Some details aren't valid. Check the highlighted fields." : err.message) : "We couldn't reach MediLink. Check your connection and try again.");
       setPending(false);
@@ -160,7 +168,7 @@ export function CompleteProfileForm({ profile, clinics }: { profile: PatientProf
           Mobile <span className="tabular font-medium text-foreground">{profile.mobile ?? "-"}</span> · Email{" "}
           <span className="font-medium break-all text-foreground">{profile.email ?? "-"}</span>
           <br />
-          You can change these from your profile; we&apos;ll send a code to confirm the new one.
+          {mode === "edit" ? "Change them under Mobile and email; we send a code to confirm the new one." : "You can change these from your profile; we'll send a code to confirm the new one."}
         </p>
         <div className="space-y-2">
           <Label htmlFor="cp-alt">Alternative phone <span className="font-normal text-muted-foreground">(optional)</span></Label>
@@ -230,12 +238,14 @@ export function CompleteProfileForm({ profile, clinics }: { profile: PatientProf
 
       <FormMessage id="cp-message" error={error} />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Link href="/patient" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "w-full sm:w-auto")}>
-          Skip for now
-        </Link>
+        {mode === "welcome" && (
+          <Link href="/patient" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "w-full sm:w-auto")}>
+            Skip for now
+          </Link>
+        )}
         <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending}>
           {pending && <Loader size="sm" label="Saving" className="text-current" />}
-          {pending ? "Saving…" : "Save and continue"}
+          {pending ? "Saving…" : mode === "edit" ? "Save changes" : "Save and continue"}
         </Button>
       </div>
     </form>

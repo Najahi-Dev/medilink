@@ -5,7 +5,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
 import type { Role } from "@/lib/types";
-import { NAV, activeItem } from "./nav-config";
+import { NAV, activeItem, type NavItem } from "./nav-config";
+
+/** Consecutive items with the same group become one section under a small heading. */
+function sectionsOf(items: NavItem[]) {
+  const sections: { group: string | undefined; items: NavItem[] }[] = [];
+  for (const item of items) {
+    const last = sections.at(-1);
+    if (last && last.group === item.group) last.items.push(item);
+    else sections.push({ group: item.group, items: [item] });
+  }
+  return sections;
+}
 
 type Props = { role: Role; onNavigate?: () => void };
 
@@ -28,8 +39,28 @@ function ActiveNavList(props: Props) {
 
 function NavList({ role, onNavigate, activeHref }: Props & { activeHref: string | undefined }) {
   return (
+    <div className="space-y-5">
+      {sectionsOf(NAV[role]).map((section, index) => {
+        const headingId = section.group ? `nav-${role}-${index}` : undefined;
+        return (
+          <div key={section.group ?? `top-${index}`} role={section.group ? "group" : undefined} aria-labelledby={headingId}>
+            {section.group && (
+              <p id={headingId} className="px-3 pb-1.5 text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">
+                {section.group}
+              </p>
+            )}
+            <NavItems items={section.items} activeHref={activeHref} onNavigate={onNavigate} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function NavItems({ items, activeHref, onNavigate }: { items: NavItem[]; activeHref: string | undefined; onNavigate?: () => void }) {
+  return (
     <ul className="space-y-1">
-      {NAV[role].map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon }) => {
         const current = activeHref === href;
         return (
           <li key={href}>

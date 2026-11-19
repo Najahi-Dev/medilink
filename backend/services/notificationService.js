@@ -1,6 +1,6 @@
 const { Notification } = require("../models");
 const { sendEmail } = require("./emailService");
-const { sendSms } = require("./smsService");
+const { sendSms, smsEnabled } = require("./smsService");
 const settings = require("./settingsService");
 
 // Notifications never decide whether a request succeeds. The in-app record is written straight
@@ -51,7 +51,7 @@ const notifyUser = async (user, { type, title, body, data = {} }, { external = t
   if (!external) return notification;
   // System switches (S8 Notifications) first, then the person's own preferences.
   const wantsEmail = settings.get("notifications.emailEnabled") && user.email && user.notificationPreferences?.email !== false;
-  const wantsSms = settings.get("notifications.smsEnabled") && user.mobile && user.notificationPreferences?.sms !== false;
+  const wantsSms = settings.get("notifications.smsEnabled") && smsEnabled() && user.mobile && user.notificationPreferences?.sms !== false;
   if (!wantsEmail && !wantsSms) return notification;
 
   runInBackground(`notify:${type}`, async () => {

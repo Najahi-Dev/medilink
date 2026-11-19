@@ -1,0 +1,25 @@
+$kind: http-request
+description: |-
+  Purpose: Reception: resend the Patient ID to the registered contacts after the identity check
+  Access: Reception or clinic admin (own clinic only)
+url: "{{baseUrl}}/clinic/patients/{{patientId}}/resend-id"
+method: POST
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {"nic":"851234567V","dateOfBirth":"1985-04-09","channel":"both"}
+auth:
+  type: bearer
+  credentials:
+    token: "{{receptionistToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Successful status',function(){pm.expect(pm.response.code).to.be.oneOf([200,201,409]);});
+      const payload=pm.response.json();
+      pm.test('JSON success envelope',function(){pm.expect(payload).to.have.property('success');pm.expect(payload).to.have.property('message');pm.expect(payload).to.have.property('data');});
+    language: text/javascript
+order: 97

@@ -55,5 +55,5 @@ test("Postman collection is valid JSON and includes the route catalog", () => {
   const collection = require("../postman/MediaLink.postman_collection.json");
   assert.equal(collection.info.schema, "https://schema.getpostman.com/json/collection/v2.1.0/collection.json");
   const requestCount = collection.item.reduce((count, folder) => count + folder.item.length, 0);
-  assert.equal(requestCount, 168);
+  assert.equal(requestCount, 194);
 });

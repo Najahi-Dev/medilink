@@ -841,6 +841,62 @@
             "method": "GET",
             "url": "{{baseUrl}}/clinic/conversations"
           }
+        },
+        {
+          "name": "GET Reception day board",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/board?date=2026-11-19"
+          }
+        },
+        {
+          "name": "GET Reception booking options",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/booking-options"
+          }
+        },
+        {
+          "name": "GET Reception next free times",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/slots/next?type=in_person"
+          }
+        },
+        {
+          "name": "POST Reception verify identity",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/patients/{{patientId}}/verify-identity"
+          }
+        },
+        {
+          "name": "POST Reception contact code",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/patients/{{patientId}}/contact/send-code"
+          }
+        },
+        {
+          "name": "POST Reception contact verify",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/patients/{{patientId}}/contact/verify"
+          }
+        },
+        {
+          "name": "POST Reception resend Patient ID",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/clinic/patients/{{patientId}}/resend-id"
+          }
+        },
+        {
+          "name": "GET Reception colleagues",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/clinic/colleagues"
+          }
         }
       ]
     },
@@ -972,6 +1028,492 @@
             "method": "POST",
             "url": "{{baseUrl}}/availability/copy-week"
           }
+        },
+        {
+          "name": "GET Patient home",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/home",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient find doctors",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/doctors?search=cardio&when=week&sort=soonest",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient doctor profile",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/doctors/{{doctorId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient doctor day slots",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/doctors/{{doctorId}}/slots?date=2026-12-01",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient my appointments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/appointments?view=upcoming",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient appointment detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/appointments/{{appointmentId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient visit records",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/records",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient clinics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/clinics",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient conversations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/conversations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Patient start conversation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/patient/conversations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"clinicId\":\"{{clinicId}}\",\"subject\":\"Question\",\"body\":\"Is there parking at the clinic?\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient conversation messages",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/conversations/{{conversationId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient support requests",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/tickets",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient support request detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/tickets/{{ticketId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient payment status",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/payments/{{paymentReference}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient appointment QR",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/appointments/{{appointmentId}}/qr",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Patient appointment invoice",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/patient/appointments/{{appointmentId}}/invoice",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Scan appointment QR",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/scan/{{scanCode}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 403, 404]); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1269,6 +1811,34 @@
             "method": "POST",
             "url": "{{baseUrl}}/settings/system/test-sms"
           }
+        },
+        {
+          "name": "GET SMS credit balance",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/settings/system/sms-balance",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{superAdminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Successful status', function () { pm.expect(pm.response.code).to.be.oneOf([200, 422, 502]); });"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

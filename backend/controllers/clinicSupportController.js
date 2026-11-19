@@ -205,7 +205,8 @@ exports.replyTicket = asyncHandler(async (req, res) => {
 // ---------------------------------------------------------------------------------------------
 
 exports.listConversations = asyncHandler(async (req, res) => {
-  const filter = { clinicId: req.clinicId, participants: req.user._id };
+  // Everything I'm in, plus every patient chat at the clinic (any front-desk member may answer).
+  const filter = { clinicId: req.clinicId, $or: [{ participants: req.user._id }, { type: "patient_staff" }] };
   if (["admin_staff", "announcement", "patient_staff"].includes(req.query.type)) filter.type = req.query.type;
   const conversations = await Conversation.find(filter).sort({ lastMessageAt: -1, updatedAt: -1 }).limit(100).populate("participants", "name role").lean();
   const ids = conversations.map((c) => c._id);

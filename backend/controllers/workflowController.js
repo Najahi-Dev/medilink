@@ -32,6 +32,11 @@ const settings = require("../services/settingsService");
 const { BY_KEY: SYSTEM_SETTINGS } = require("../config/systemSettings");
 
 const clinicFilter = (req) => (req.clinicId ? { clinicId: req.clinicId } : {});
+// A conversation this user may read and write: one they're in, or (clinic admins and reception) any
+// patient chat at their clinic, so the front desk can answer whoever is on duty.
+const conversationAccess = (req) => (["clinic_admin", "receptionist"].includes(req.user.role)
+  ? { ...clinicFilter(req), $or: [{ participants: req.user._id }, { type: "patient_staff" }] }
+  : { participants: req.user._id, ...clinicFilter(req) });
 const csv = (records) => {
   if (!records.length) return "";
   const keys = [...new Set(records.flatMap((item) => Object.keys(item)))];
@@ -350,9 +355,11 @@ exports.listConversations = asyncHandler(async (req, res) => {
 });
 
 exports.sendMessage = asyncHandler(async (req, res) => {
-  const conversation = await Conversation.findOne({ _id: req.params.id, participants: req.user._id, ...clinicFilter(req) });
+  const conversation = await Conversation.findOne({ _id: req.params.id, ...conversationAccess(req) });
   if (!conversation || conversation.status === "closed") throw new AppError("Open conversation not found", 404);
   const message = await Message.create({ conversationId: conversation._id, senderId: req.user._id, body: req.body.body });
+  // Staff answering a clinic patient chat join it, so they see later replies as theirs.
+  if (!conversation.participants.some((id) => String(id) === String(req.user._id))) conversation.participants.push(req.user._id);
   conversation.lastMessageAt = new Date();
   await conversation.save();
   const recipientIds = conversation.participants.filter((id) => String(id) !== String(req.user._id));
@@ -368,7 +375,7 @@ exports.sendMessage = asyncHandler(async (req, res) => {
 });
 
 exports.listMessages = asyncHandler(async (req, res) => {
-  const conversation = await Conversation.findOne({ _id: req.params.id, participants: req.user._id, ...clinicFilter(req) });
+  const conversation = await Conversation.findOne({ _id: req.params.id, ...conversationAccess(req) });
   if (!conversation) throw new AppError("Conversation not found", 404);
   const { page, limit, skip, sort } = pagination(req.query);
   const filter = { conversationId: conversation._id };
@@ -382,7 +389,7 @@ exports.listMessages = asyncHandler(async (req, res) => {
 
 exports.closeConversation = asyncHandler(async (req, res) => {
   const conversation = await Conversation.findOneAndUpdate(
-    { _id: req.params.id, participants: req.user._id, ...clinicFilter(req) },
+    { _id: req.params.id, ...conversationAccess(req) },
     { $set: { status: "closed" } },
     { returnDocument: "after" },
   );
@@ -421,7 +428,7 @@ exports.createAnnouncement = asyncHandler(async (req, res) => {
 });
 
 exports.convertConversationToBooking = asyncHandler(async (req, res) => {
-  const conversation = await Conversation.findOne({ _id: req.params.id, participants: req.user._id, ...clinicFilter(req) });
+  const conversation = await Conversation.findOne({ _id: req.params.id, ...conversationAccess(req) });
   if (!conversation) throw new AppError("Conversation not found", 404);
   const patientId = req.user.role === "patient" ? req.user._id : req.body.patientId;
   if (!patientId) throw new AppError("Patient ID required", 422);
@@ -431,7 +438,9 @@ exports.convertConversationToBooking = asyncHandler(async (req, res) => {
     bookedBy: req.user._id,
     clinicId: req.clinicId,
     serviceId: req.body.serviceId,
-    bookingSource: ["clinic_admin", "receptionist"].includes(req.user.role) ? "reception" : "online",
+    consultationType: req.body.consultationType,
+    reason: req.body.reason,
+    bookingSource: ["clinic_admin", "receptionist"].includes(req.user.role) ? (req.body.bookingSource || "reception") : "online",
   });
   conversation.convertedAppointmentId = appointment._id;
   await conversation.save();
@@ -701,7 +710,14 @@ exports.validators = {
   feedback: [body("rating").isInt({ min: 1, max: 5 }).toInt(), body("comment").optional().trim()],
   conversation: [body("participantIds").isArray({ min: 1 }), body("participantIds.*").isMongoId(), body("clinicId").optional().isMongoId(), body("type").optional().isIn(["patient_staff", "admin_staff"])],
   message: [body("body").trim().isLength({ min: 1, max: 10000 })],
-  convert: [body("slotId").isMongoId(), body("patientId").optional().isMongoId(), body("serviceId").optional().isMongoId()],
+  convert: [
+    body("slotId").isMongoId(),
+    body("patientId").optional().isMongoId(),
+    body("serviceId").optional().isMongoId(),
+    body("consultationType").optional().isIn(["in_person", "online"]),
+    body("bookingSource").optional().isIn(["reception", "phone", "walk_in"]),
+    body("reason").optional().trim().isLength({ max: 1000 }),
+  ],
   setting: [
     body("key").trim().isLength({ min: 1, max: 120 }),
     body("value").exists(),
