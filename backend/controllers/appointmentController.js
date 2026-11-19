@@ -179,6 +179,38 @@ exports.listAvailability = asyncHandler(async (req, res) => {
   return response(res, 200, "Availability retrieved", { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
 
+// Doctor portal: own weekly availability and basic schedule settings. Doctors never choose their
+// Mongo doctorId; it is resolved from the signed-in user and clinic scope.
+exports.myWeeklyAvailability = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true }).lean();
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const [clinic, rules] = await Promise.all([
+    Clinic.findById(req.clinicId).select("name timezone").lean(),
+    DoctorAvailability.find({ doctorId: doctor._id, type: "weekly", isActive: true }).sort({ dayOfWeek: 1, startTime: 1 }).lean(),
+  ]);
+  return response(res, 200, "Weekly availability retrieved", {
+    doctorId: String(doctor._id),
+    clinicName: clinic?.name ?? null,
+    timezone: clinic?.timezone || "UTC",
+    slotMinutes: doctor.consultationDurationMinutes || 30,
+    rules: rules.map((rule) => ({
+      dayOfWeek: rule.dayOfWeek,
+      startTime: rule.startTime,
+      endTime: rule.endTime,
+    })),
+  });
+});
+
+// Reuse the clinic schedule controller's replacement implementation so the doctor portal gets the
+// same clinic-hours validation, conflict handling, slot regeneration and audit trail.
+exports.saveMyWeeklyAvailability = asyncHandler(async (req, res, next) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true }).select("_id").lean();
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  req.params.doctorId = String(doctor._id);
+  const clinicSchedules = require("./clinicScheduleController");
+  await clinicSchedules.saveWeekly(req, res, next);
+});
+
 exports.holdSlot = asyncHandler(async (req, res) => {
   const slot = await getDoctorSlot(req.body.slotId, req);
   const held = await holdSlot({ slotId: slot._id, userId: req.user._id, clinicId: req.clinicId });

@@ -21,6 +21,7 @@ router.get("/search/doctors", listValidators, appointments.validators.search, va
 router.get("/search/services", listValidators, query("clinicId").optional().isMongoId(), validate, appointments.searchServices);
 router.get("/doctors/:id/profile", param("id").isMongoId(), listValidators, query("date").optional().matches(/^\d{4}-\d{2}-\d{2}$/), validate, appointments.doctorProfile);
 router.get("/availability", scheduleViewer, listValidators, query("doctorId").optional().isMongoId(), query("type").optional().isIn(["weekly", "leave", "block"]), query("startDate").optional().isISO8601(), query("endDate").optional().isISO8601(), validate, appointments.listAvailability);
+router.get("/availability/weekly/mine", scheduleViewer, validate, appointments.myWeeklyAvailability);
 router.post("/slots/hold", [...protectedRoute, authorize("patient", "receptionist"), scopedClinicRoles], appointments.validators.slot, validate, appointments.holdSlot);
 router.post("/appointments", [...protectedRoute, authorize("patient", "receptionist"), scopedClinicRoles], permit("appointments.book"), appointments.validators.book, validate, appointments.book);
 router.post("/appointments/:id/reschedule", [...protectedRoute, authorize("patient", "receptionist", "clinic_admin"), scopedClinicRoles], permit("appointments.reschedule"), param("id").isMongoId(), appointments.validators.reschedule, validate, appointments.reschedule);
@@ -32,6 +33,18 @@ router.get("/appointments/schedule", clinicStaff, listValidators, validate, appo
 router.get("/appointments/:id/print-slip", slipAccess, param("id").isMongoId(), validate, appointments.printSlip);
 
 router.post("/availability", scheduleManager, permit("schedules.manage"), appointments.validators.availability, validate, appointments.saveAvailability);
+router.put(
+  "/availability/weekly/mine",
+  [...protectedRoute, authorize("doctor"), clinicScope],
+  permit("schedules.manage"),
+  body("rules").isArray({ max: 35 }),
+  body("rules.*.dayOfWeek").isInt({ min: 0, max: 6 }).toInt(),
+  body("rules.*.startTime").matches(/^([01]\d|2[0-3]):[0-5]\d$/),
+  body("rules.*.endTime").matches(/^([01]\d|2[0-3]):[0-5]\d$/),
+  body("strategy").optional().isIn(["keep", "cancel"]),
+  validate,
+  appointments.saveMyWeeklyAvailability,
+);
 router.post("/availability/block", scheduleManager, permit("schedules.manage"), appointments.validators.block, validate, appointments.blockDoctorTime);
 router.post("/availability/generate-slots", scheduleAdmin, permit("schedules.manage"), appointments.validators.generate, validate, appointments.generateSlots);
 router.get("/availability/:doctorId/conflicts", scheduleManager, permit("schedules.manage"), param("doctorId").isMongoId(), query("startDate").isISO8601(), query("endDate").isISO8601(), validate, appointments.availabilityConflicts);
