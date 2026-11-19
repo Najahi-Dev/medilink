@@ -7,6 +7,7 @@ const {
   TimeSlot,
   DoctorAvailability,
   Appointment,
+  ConsultationRecord,
 } = require("../models");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
@@ -472,6 +473,26 @@ exports.doctorAppointments = asyncHandler(async (req, res) => {
   return response(res, 200, "Doctor appointments retrieved", {
     items,
     pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+  });
+});
+
+exports.doctorAppointmentDetail = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, isActive: true }).select("_id clinicId");
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const appointment = await Appointment.findOne({
+    _id: req.params.id,
+    doctorId: doctor._id,
+    clinicId: doctor.clinicId,
+  })
+    .populate("patientId", "name patientId mobile email")
+    .populate("clinicId", "name address")
+    .populate("serviceId", "name")
+    .lean();
+  if (!appointment) throw new AppError("Appointment not found", 404);
+  const consultation = await ConsultationRecord.findOne({ appointmentId: appointment._id }).lean();
+  return response(res, 200, "Doctor appointment retrieved", {
+    appointment,
+    consultation,
   });
 });
 

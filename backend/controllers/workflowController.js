@@ -69,7 +69,10 @@ const appointmentPermission = async (req, appointmentId) => {
 
 exports.saveConsultation = asyncHandler(async (req, res) => {
   const appointment = await appointmentPermission(req, req.body.appointmentId);
-  if (req.user.role !== "doctor" || appointment.status !== "completed") throw new AppError("Only the assigned doctor can document a completed consultation", 403);
+  if (req.user.role !== "doctor") throw new AppError("Only the assigned doctor can document a consultation", 403);
+  if (!["confirmed", "arrived", "in_progress", "completed"].includes(appointment.status)) {
+    throw new AppError("Consultation notes can only be added to an active or completed visit", 409);
+  }
   const doctor = await Doctor.findOne({ userId: req.user._id });
   if (String(appointment.doctorId) !== String(doctor._id)) throw new AppError("Forbidden", 403);
   const before = await ConsultationRecord.findOne({ appointmentId: appointment._id });
@@ -84,12 +87,20 @@ exports.saveConsultation = asyncHandler(async (req, res) => {
         prescriptions: req.body.prescriptions || [],
         followUpAt: req.body.followUpAt,
         status: req.body.status || "draft",
-        visibleToPatient: req.body.status === "submitted",
+        visibleToPatient: req.body.status === "submitted" ? req.body.visibleToPatient !== false : false,
         submittedAt: req.body.status === "submitted" ? new Date() : undefined,
       },
     },
     { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true },
   );
+  if (req.body.status === "submitted" && appointment.status !== "completed") {
+    const previousStatus = appointment.status;
+    appointment.status = "completed";
+    appointment.activeSlotKey = undefined;
+    appointment.statusHistory.push({ status: "completed", at: new Date(), by: req.user._id });
+    await appointment.save();
+    await writeAudit(req, { action: "appointment.completed", entity: "Appointment", entityId: appointment._id, before: { status: previousStatus }, after: appointment, clinicId: appointment.clinicId });
+  }
   await writeAudit(req, { action: `consultation.${record.status}`, entity: "ConsultationRecord", entityId: record._id, before, after: record, clinicId: appointment.clinicId });
   return response(res, before ? 200 : 201, "Consultation record saved", record);
 });
@@ -696,6 +707,7 @@ exports.validators = {
     body("prescriptions.*.duration").optional().isString().isLength({ max: 200 }),
     body("prescriptions.*.instructions").optional().isString().isLength({ max: 1000 }),
     body("followUpAt").optional({ values: "falsy" }).isISO8601().toDate(),
+    body("visibleToPatient").optional().isBoolean().toBoolean(),
   ],
   review: [body("appointmentId").isMongoId(), body("rating").isInt({ min: 1, max: 5 }).toInt(), body("comment").optional().isString().isLength({ max: 2000 })],
   payment: [body("appointmentId").isMongoId(), body("amount").isFloat({ min: 0 }).toFloat(), body("method").optional().isIn(["cash", "card", "gateway"]), body("reference").optional().isString().isLength({ max: 200 })],

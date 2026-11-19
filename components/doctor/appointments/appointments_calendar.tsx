@@ -152,7 +152,9 @@ export function AppointmentsCalendar({
                       return (
                         <Link
                           key={row._id}
-                          href={`/doctor/appointments/${row._id}`}
+                          href={["confirmed", "arrived", "in_progress", "completed"].includes(row.status)
+                            ? `/doctor/appointments/${row._id}/consultation`
+                            : `/doctor/appointments/${row._id}`}
                           aria-label={`${row.patientId?.name ?? "Patient"}, ${formatTime(row.startsAt)}, ${row.status}`}
                           className={cn(
                             "absolute inset-x-1 overflow-hidden rounded-lg border-l-4 px-2 py-1 text-left text-xs shadow-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",

@@ -61,7 +61,9 @@ export function DoctorAppointmentsTable({
                 <Button type="button" variant="secondary" size="sm" onClick={() => onConfirm(row).catch(() => toast.error("We couldn't confirm the appointment."))}>Confirm</Button>
               )}
               <Link
-                href={`/doctor/appointments/${row._id}`}
+                href={["confirmed", "arrived", "in_progress", "completed"].includes(row.status)
+                  ? `/doctor/appointments/${row._id}/consultation`
+                  : `/doctor/appointments/${row._id}`}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}
               >
                 Open
@@ -105,7 +107,9 @@ export function DoctorAppointmentsTable({
                     <Button type="button" variant="secondary" size="sm" onClick={() => onConfirm(row).catch(() => toast.error("We couldn't confirm the appointment."))}>Confirm</Button>
                   )}
                   <Link
-                    href={`/doctor/appointments/${row._id}`}
+                    href={["confirmed", "arrived", "in_progress", "completed"].includes(row.status)
+                      ? `/doctor/appointments/${row._id}/consultation`
+                      : `/doctor/appointments/${row._id}`}
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }), row.status === "pending" ? "ml-2" : "")}
                   >
                     Open

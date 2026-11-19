@@ -29,6 +29,7 @@ router.post("/appointments/:id/cancel", [...protectedRoute, authorize("patient",
 router.post("/appointments/:id/status", [...protectedRoute, authorize("clinic_admin", "receptionist", "doctor"), scopedClinicRoles], permit("appointments.status"), param("id").isMongoId(), appointments.validators.status, validate, appointments.changeStatus);
 router.get("/appointments/mine", [...protectedRoute, authorize("patient")], listValidators, validate, appointments.myAppointments);
 router.get("/appointments/doctor/mine", [...protectedRoute, authorize("doctor"), clinicScope], listValidators, appointments.validators.doctorAppointments, validate, appointments.doctorAppointments);
+router.get("/appointments/doctor/mine/:id", [...protectedRoute, authorize("doctor"), clinicScope], param("id").isMongoId(), validate, appointments.doctorAppointmentDetail);
 router.get("/appointments/schedule", clinicStaff, listValidators, validate, appointments.clinicSchedule);
 router.get("/appointments/:id/print-slip", slipAccess, param("id").isMongoId(), validate, appointments.printSlip);
 
