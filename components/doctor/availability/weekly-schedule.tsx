@@ -15,6 +15,14 @@ import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatCount, formatClockTime, formatDayOfWeek } from "@/lib/format";
 
 export type WeeklyRule = { dayOfWeek: number; startTime: string; endTime: string };
+export type BlockedPeriod = {
+  id: string;
+  type: "leave" | "block";
+  startAt: string;
+  endAt: string;
+  reason: string;
+  note: string | null;
+};
 
 export type WeeklyAvailability = {
   doctorId: string;
@@ -23,6 +31,7 @@ export type WeeklyAvailability = {
   today: string;
   slotMinutes: number;
   rules: WeeklyRule[];
+  blocked: BlockedPeriod[];
 };
 
 type Session = { key: number; startTime: string; endTime: string };

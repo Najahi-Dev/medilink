@@ -184,9 +184,16 @@ exports.listAvailability = asyncHandler(async (req, res) => {
 exports.myWeeklyAvailability = asyncHandler(async (req, res) => {
   const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true }).lean();
   if (!doctor) throw new AppError("Doctor profile not found", 403);
-  const [clinic, rules] = await Promise.all([
+  const [clinic, rules, blocked] = await Promise.all([
     Clinic.findById(req.clinicId).select("name timezone").lean(),
     DoctorAvailability.find({ doctorId: doctor._id, type: "weekly", isActive: true }).sort({ dayOfWeek: 1, startTime: 1 }).lean(),
+    DoctorAvailability.find({
+      doctorId: doctor._id,
+      clinicId: req.clinicId,
+      type: { $in: ["leave", "block"] },
+      isActive: true,
+      endAt: { $gt: new Date() },
+    }).sort({ startAt: 1 }).lean(),
   ]);
   const timezone = clinic?.timezone || "UTC";
   return response(res, 200, "Weekly availability retrieved", {
@@ -199,6 +206,14 @@ exports.myWeeklyAvailability = asyncHandler(async (req, res) => {
       dayOfWeek: rule.dayOfWeek,
       startTime: rule.startTime,
       endTime: rule.endTime,
+    })),
+    blocked: blocked.map((block) => ({
+      id: String(block._id),
+      type: block.type,
+      startAt: block.startAt,
+      endAt: block.endAt,
+      reason: block.reason || (block.type === "leave" ? "Leave" : "Blocked time"),
+      note: block.note || null,
     })),
   });
 });
@@ -265,6 +280,37 @@ exports.blockMyTime = asyncHandler(async (req, res) => {
     cancelled,
     notified: action === "block_notify" ? result.affectedAppointments.length : 0,
   });
+});
+
+exports.removeMyTimeOff = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id, clinicId: req.clinicId, isActive: true }).lean();
+  if (!doctor) throw new AppError("Doctor profile not found", 403);
+  const block = await DoctorAvailability.findOne({
+    _id: req.params.id,
+    doctorId: doctor._id,
+    clinicId: req.clinicId,
+    type: { $in: ["leave", "block"] },
+    isActive: true,
+  });
+  if (!block) throw new AppError("Blocked period not found", 404);
+
+  block.isActive = false;
+  await block.save();
+  await TimeSlot.deleteMany({
+    doctorId: block.doctorId,
+    startsAt: { $lt: block.endAt, $gt: new Date() },
+    endsAt: { $gt: block.startAt },
+    status: "blocked",
+  });
+  await ensureRollingSlotsForDoctor(doctor);
+  await writeAudit(req, {
+    action: "schedule.time_off.removed",
+    entity: "DoctorAvailability",
+    entityId: block._id,
+    clinicId: req.clinicId,
+    before: block,
+  });
+  return response(res, 200, "Blocked period removed", { id: block._id });
 });
 
 // Reuse the clinic schedule controller's replacement implementation so the doctor portal gets the

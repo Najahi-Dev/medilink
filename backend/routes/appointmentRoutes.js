@@ -60,6 +60,14 @@ router.post(
   validate,
   appointments.blockMyTime,
 );
+router.delete(
+  "/availability/time-off/mine/:id",
+  [...protectedRoute, authorize("doctor"), clinicScope],
+  param("id").isMongoId(),
+  permit("schedules.manage"),
+  validate,
+  appointments.removeMyTimeOff,
+);
 router.post("/availability/block", scheduleManager, permit("schedules.manage"), appointments.validators.block, validate, appointments.blockDoctorTime);
 router.post("/availability/generate-slots", scheduleAdmin, permit("schedules.manage"), appointments.validators.generate, validate, appointments.generateSlots);
 router.get("/availability/:doctorId/conflicts", scheduleManager, permit("schedules.manage"), param("doctorId").isMongoId(), query("startDate").isISO8601(), query("endDate").isISO8601(), validate, appointments.availabilityConflicts);

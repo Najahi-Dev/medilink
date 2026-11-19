@@ -139,6 +139,15 @@ test("signed-in doctor can block own time", async () => {
   assert.equal(block.type, "leave");
   assert.equal(block.reason, "Conference");
   assert.equal(block.note, "Cardiology congress");
+
+  const removed = await invoke(appointmentApi.removeMyTimeOff, {
+    user: doctorUser,
+    clinicId: s.clinic._id,
+    params: { id: String(block._id) },
+  });
+  assert.equal(removed.error, undefined);
+  assert.equal(removed.res.statusCode, 200);
+  assert.equal(await models.DoctorAvailability.countDocuments({ _id: block._id, isActive: true }), 0);
 });
 
 test("appointments list, filters, detail, open slots and CSV", async () => {
