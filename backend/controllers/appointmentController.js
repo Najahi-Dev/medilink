@@ -444,6 +444,7 @@ exports.doctorAppointments = asyncHandler(async (req, res) => {
   if (!doctor) throw new AppError("Doctor profile not found", 403);
   const filter = { doctorId: doctor._id, clinicId: doctor.clinicId };
   if (req.query.status) filter.status = req.query.status;
+  if (req.query.consultationType) filter.consultationType = req.query.consultationType;
   if (req.query.startDate || req.query.endDate) {
     filter.startsAt = {
       ...(req.query.startDate ? { $gte: new Date(req.query.startDate) } : {}),
@@ -696,6 +697,7 @@ exports.validators = {
   cancel: [body("reason").trim().isLength({ min: 3, max: 1000 }), body("requestedBy").optional().isIn(["patient", "clinic"])],
   doctorAppointments: [
     query("status").optional().isIn(["pending", "confirmed", "arrived", "in_progress", "completed", "cancelled", "no_show", "rescheduled"]),
+    query("consultationType").optional().isIn(["in_person", "online"]),
     query("startDate").optional().isISO8601(),
     query("endDate").optional().isISO8601(),
     query("patientSearch").optional().trim().isLength({ max: 120 }),
