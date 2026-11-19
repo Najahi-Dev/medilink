@@ -39,7 +39,7 @@ export function MobileNav({ role }: { role: Role }) {
               <X className="size-6" aria-hidden />
             </Button>
           </div>
-          <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
+          <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain p-3 pb-10 scrollbar-none [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]">
             <NavLinks role={role} onNavigate={close} />
           </nav>
           <div className="border-t p-3">

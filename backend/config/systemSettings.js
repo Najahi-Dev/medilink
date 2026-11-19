@@ -75,6 +75,7 @@ const TABS = [
       { key: "integrations.smtpSecure", label: "Use TLS from the start (port 465)", type: "bool", default: false, env: "SMTP_SECURE" },
       { key: "integrations.smtpUser", label: "SMTP user name", type: "string", default: "", maxLength: 200, env: "SMTP_USER" },
       { key: "integrations.smtpPass", label: "SMTP password", type: "secret", default: "", env: "SMTP_PASS" },
+      { key: "integrations.smsEnabled", label: "Send text messages (SMS)", type: "bool", default: true, env: "SMS_ENABLED", help: "Off: MediLink sends no SMS at all, not even sign-in codes. Patients get their codes and Patient ID by email instead." },
       { key: "integrations.smsProvider", label: "SMS provider", type: "select", options: [{ value: "smslenz", label: "SMSlenz" }, { value: "custom", label: "Custom web address" }], default: "smslenz", env: "SMS_PROVIDER" },
       { key: "integrations.smslenzUserId", label: "SMSlenz user ID", type: "string", default: "", maxLength: 20, inputMode: "numeric", env: "SMSLENZ_USER_ID", help: "From API settings in your SMSlenz account." },
       { key: "integrations.smslenzApiKey", label: "SMSlenz API key", type: "secret", default: "", env: "SMSLENZ_API_KEY" },

@@ -7,7 +7,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
 const { writeAudit } = require("../services/auditService");
 const settings = require("../services/settingsService");
-const { sendSms, toSriLankanE164 } = require("../services/smsService");
+const { sendSms, smsEnabled, smslenzAccountStatus, toSriLankanE164 } = require("../services/smsService");
 const { TABS, TAB_BY_ID } = require("../config/systemSettings");
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -150,7 +150,7 @@ exports.testSms = asyncHandler(async (req, res) => {
   const provider = settings.get("integrations.smsProvider");
   let result;
   try {
-    result = await sendSms(to, "MediLink test message: SMS is set up correctly.");
+    result = await sendSms(to, "MediLink test message: SMS is set up correctly.", { force: true });
   } catch (error) {
     await writeAudit(req, { action: "settings.sms.test_failed", entity: "Setting", after: { provider, to, reason: error.message }, flagged: true });
     throw new AppError(error.message || "The SMS provider refused the message", 502, "SMS_FAILED");
@@ -165,12 +165,27 @@ exports.testSms = asyncHandler(async (req, res) => {
   });
 });
 
+/** SMSlenz credit balance and account status (S8 Integrations). Never cached: it's a live read. */
+exports.smsBalance = asyncHandler(async (req, res) => {
+  await settings.reload();
+  if (settings.get("integrations.smsProvider") === "custom") {
+    throw new AppError("Balance is only available for SMSlenz. Check your custom provider's own dashboard.", 422, "BALANCE_UNSUPPORTED");
+  }
+  try {
+    return response(res, 200, "SMSlenz account status", { enabled: smsEnabled(), ...(await smslenzAccountStatus()) });
+  } catch (error) {
+    throw new AppError(error.message, error.code === "SMS_NOT_CONFIGURED" ? 422 : 502, error.code || "SMS_STATUS_FAILED");
+  }
+});
+
 /** Public, no sign-in: what the sign-in and maintenance screens show. */
 exports.publicSettings = asyncHandler(async (_req, res) => response(res, 200, "Public settings", {
   systemName: settings.get("general.systemName"),
   supportEmail: settings.get("general.supportEmail") || null,
   supportPhone: settings.get("general.supportPhone") || null,
   maintenance: { enabled: settings.get("maintenance.enabled"), message: settings.get("maintenance.message") },
+  // Sign-in screens hide "send by text message" while SMS is switched off.
+  smsEnabled: smsEnabled(),
 }));
 
 exports.validators = {

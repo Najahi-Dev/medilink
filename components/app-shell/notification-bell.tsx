@@ -24,10 +24,15 @@ const POLL_MS = 60_000;
 /** Where a notification leads, for the roles that have the matching screen. */
 function targetOf(item: Item, home: string, all: string) {
   const d = item.data ?? {};
-  if (home === "/admin") {
-    if (d.ticketId) return `/admin/tickets/${d.ticketId}`;
-    if (d.conversationId) return `/admin/chat?c=${d.conversationId}`;
-    if (d.appointmentId) return "/admin/appointments";
+  if (home === "/patient") {
+    if (d.ticketId) return `/patient/support/${d.ticketId}`;
+    if (d.conversationId) return `/patient/messages?c=${d.conversationId}`;
+    if (d.appointmentId) return `/patient/appointments/${d.appointmentId}`;
+  }
+  if (home === "/admin" || home === "/reception") {
+    if (d.ticketId) return `${home}/${home === "/admin" ? "tickets" : "requests"}/${d.ticketId}`;
+    if (d.conversationId) return `${home}/chat?c=${d.conversationId}`;
+    if (d.appointmentId) return `${home}/appointments`;
   }
   return all;
 }

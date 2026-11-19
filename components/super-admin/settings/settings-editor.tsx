@@ -27,6 +27,7 @@ import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatCount } from "@/lib/format";
+import { SmsBalance } from "./sms-balance";
 import { TestSms } from "./test-sms";
 import type { SettingField, SettingsTab } from "./types";
 
@@ -331,6 +332,7 @@ export function SettingsEditor({
               </div>
             </div>
           </form>
+          {tab.id === "integrations" && <SmsBalance unsaved={dirty.length > 0} />}
           {tab.id === "integrations" && <TestSms unsaved={dirty.length > 0} />}
         </div>
       </div>

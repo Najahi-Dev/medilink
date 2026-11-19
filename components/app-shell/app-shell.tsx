@@ -1,6 +1,7 @@
 import { Suspense } from "react";
+import { cn } from "cn";
 import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
+import { Logo, LogoMark } from "@/components/brand/logo";
 import { ROLE_HOME, ROLE_LABEL } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/session";
 import { apiGet } from "@/lib/backend/api";
@@ -10,6 +11,7 @@ import { NotificationBell } from "./notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RouteLoading } from "./route-loading";
 import { NavLinks } from "./nav-links";
+import { PatientTabs } from "./patient-tabs";
 import { SignOutButton } from "./sign-out-button";
 import { UserMenu } from "./user-menu";
 
@@ -20,9 +22,9 @@ import { UserMenu } from "./user-menu";
 export function AppShell({ role, children }: { role: Role; children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-1 bg-background">
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-card lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r bg-card lg:flex print:hidden">
         <Brand role={role} />
-        <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
+        <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain p-3 pb-10 scrollbar-none [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]">
           <NavLinks role={role} />
         </nav>
         <div className="border-t p-3">
@@ -31,7 +33,7 @@ export function AppShell({ role, children }: { role: Role; children: React.React
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-card/80">
+        <header className="sticky top-0 z-20 border-b bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-card/80 print:hidden">
           <div className="flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-8">
             <MobileNav role={role} />
             <Link
@@ -39,7 +41,9 @@ export function AppShell({ role, children }: { role: Role; children: React.React
               aria-label="MediLink home"
               className="flex h-12 min-w-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
             >
-              <Logo title={null} className="h-6 sm:h-7" />
+              {/* The full wordmark needs about 380 px next to the top-bar buttons; the symbol alone below that. */}
+              <LogoMark className="h-6 w-auto min-[380px]:hidden" />
+              <Logo title={null} className="hidden h-6 min-[380px]:block sm:h-7" />
             </Link>
             <div className="ml-auto flex min-w-0 items-center gap-1">
               <Suspense fallback={<div className="h-12 w-48 animate-pulse rounded-lg bg-muted" />}>
@@ -49,11 +53,18 @@ export function AppShell({ role, children }: { role: Role; children: React.React
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <main
+          className={cn(
+            "mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 print:max-w-none print:p-0",
+            // Room for the patient's bottom tabs below lg.
+            role === "patient" && "pb-28 sm:pb-28 lg:pb-8",
+          )}
+        >
           <Suspense fallback={<PageSkeleton />}>
             <RoleGate role={role}>{children}</RoleGate>
           </Suspense>
         </main>
+        {role === "patient" && <PatientTabs />}
       </div>
     </div>
   );

@@ -302,9 +302,9 @@ Extend `lib/types.ts` first; the Mongoose models in `backend/` follow the same s
 | **0. Foundation** | Types, mock data + services, auth tokens, rate limiting, AppShell, role dashboards, dialogs / toasts / alerts, preview pages | ✅ Done |
 | **1. Foundation 2** | Form stack, sign-in + form components, DataTable, TopBar + bell + patient bottom tabs, password-change gate, extended types | Partly done (sign-in components, password-change gate) |
 | **2. Sign-in** | Staff login (lockout, Remember me), forgot / reset, temp password, Super Admin MFA + setup; patient register → ID → login → code → recover → complete profile | ✅ Done — connected to the backend (`/login`, `/patient-login`, `/register`, `/recover-id`, `/forgot-password`, `/change-password`, `/patient/welcome`) |
-| **3. Patient** | P4–P12, P15, P16 (rebuild booking with slot-taken handling) | |
+| **3. Patient** | P3–P16: profile, home, find a doctor, booking on real data, payment, my appointments, records, messages, support — see §13 (PT-0 to PT-8) | ✅ Done |
 | **4. Doctor** | D3–D7 incl. calendar and conflict popup | |
-| **5. Reception** | R3–R11: schedule board, search-first registration, walk-in booking, check-in, ID recovery — see §12 (RC-0 to RC-7) | Next |
+| **5. Reception** | R3–R11: schedule board, search-first registration, walk-in booking, check-in, ID recovery — see §12 (RC-0 to RC-7) | ✅ Done |
 | **6. Messaging** | Support requests, all chat screens, notifications for every role | |
 | **7. Clinic Admin** | C3–C16: management, schedules, settings, charts, reports — see §11 (CA-0 to CA-10) | ✅ Done |
 | **8. Super Admin** | S2–S9: clinics, users & roles, audit logs, settings, security — built first, see §10 | ✅ Done |
@@ -419,7 +419,7 @@ Each phase ships backend changes, screens and tests together, and reuses the SA 
 
 ## 12. Reception section (R3–R11)
 
-Next after the Clinic Admin section. Reception works at **one** clinic (clinic name in the top bar, no
+Built after the Clinic Admin section. Reception works at **one** clinic (clinic name in the top bar, no
 switcher) and is the clinic's front desk: today's board, finding or registering patients, booking for
 them, checking them in, answering their messages. Speed matters more than anywhere else: search-first,
 keyboard friendly, few clicks per patient. Phases follow a receptionist's day and reuse the CA building
@@ -427,19 +427,61 @@ blocks (clinic-time helpers, DataTable, side panels, slot picker, appointment ac
 
 | Phase | Screens | Backend ready | Backend to add | Status |
 | --- | --- | --- | --- | --- |
-| **RC-0 Foundations & profile (R11)** | Real data instead of mock on the reception home, profile (details, password, devices), notifications page, phase labels on "Coming soon" screens | Own profile, sessions, notifications, clinic in `/auth/me`, `/clinic/today` | None | Next |
-| **RC-1 Day board (R3)** | Date picker (today by default), stat cards (booked, waiting, arrived, with doctor, done, no-shows), schedule board with a column per doctor on wide screens and a grouped list on phones, one-tap check-in from the board | Clinic schedule list, status changes | Day board in clinic time (`GET /clinic/board?date=`: doctors, their sessions, every appointment that day); today's `/appointments/schedule` uses UTC days | |
-| **RC-2 Find & register patients (R4, R5)** | Search first by Patient ID, name, NIC, phone or email; "No patient found" leads to Register; registration form for walk-in / phone patients with a duplicate warning (same NIC or phone); Patient ID shown and sent by SMS / email; patient card with recent visits | Patient search (exact matches across clinics, masked), patient registration | Duplicate check before saving (NIC / phone / email, with the matching patient masked); link a found patient to this clinic | |
-| **RC-3 Patient ID recovery at the desk (R4a)** | Identity check (NIC + date of birth, ID shown in person), update mobile or email with a code sent to the new contact, resend the Patient ID | Patient self-service recovery | Staff-assisted recovery: verify identity, contact-change code to the new number / email, resend ID; every step audited | |
-| **RC-4 Book for a patient (R6)** | From a patient (or `?patient=`): service, doctor, day and time (same slot picker as reschedule), visit type, source (walk-in / phone), payment status (paid at desk / pay later); "slot taken" handling keeps the other inputs; confirmation with print slip | Hold slot, book, payments, print slip | Open the clinic slot / doctor / service lists to reception (today admin-only); walk-in "next free slot today" shortcut | |
-| **RC-5 Appointment desk (R7, R8)** | Appointment page: arrive (check-in time), start / complete, no-show, reschedule popup, cancel with reason and **who asked** (patient / clinic), take payment (cash / card), print slip | Status changes, reschedule, cancel, payments, print slip; `/clinic/appointments/:id` | Let reception use the appointment detail; record "requested by" on cancel (today it is inferred from the role) | |
-| **RC-6 Requests & chat inbox (R9)** | One inbox for patient chats and support requests, thread view, quick-reply templates, Convert to booking, Close; unread counts | Conversations, messages, convert to booking, tickets, `/clinic/conversations` and `/clinic/tickets` (admin-only) | Open the inbox lists to reception; quick-reply templates (clinic setting) | |
-| **RC-7 Daily reports (R10)** | One day (or a short range): appointments, arrivals, no-shows, cancellations; by doctor and by hour; chart + table; CSV export and print | Reception daily stats and CSV | Use clinic time (today UTC); add breakdown by doctor and hour (reuse the report engine) | |
+| **RC-0 Foundations & profile (R11)** | Real data instead of mock on the reception home, profile (details, password, devices), notifications page, phase labels on "Coming soon" screens | Own profile, sessions, notifications, clinic in `/auth/me`, `/clinic/today` | None | ✅ Done: `/reception/profile`, `/reception/notifications`, bell links to requests, chat and appointments, new reception menu |
+| **RC-1 Day board (R3)** | Date picker (today by default), stat cards (booked, waiting, arrived, with doctor, done, no-shows), schedule board with a column per doctor on wide screens and a grouped list on phones, one-tap check-in from the board | Clinic schedule list, status changes | Day board in clinic time (`GET /clinic/board?date=`: doctors, their sessions, every appointment that day); today's `/appointments/schedule` uses UTC days | ✅ Done: `/reception` day board (`GET /clinic/board`), day switcher, one-tap check-in, detail panel, refreshes every minute |
+| **RC-2 Find & register patients (R4, R5)** | Search first by Patient ID, name, NIC, phone or email; "No patient found" leads to Register; registration form for walk-in / phone patients with a duplicate warning (same NIC or phone); Patient ID shown and sent by SMS / email; patient card with recent visits | Patient search (exact matches across clinics, masked), patient registration | Duplicate check before saving (NIC / phone / email, with the matching patient masked); link a found patient to this clinic | ✅ Done: `/reception/patients` (search first; exact matches at other clinics, masked), `/reception/patients/new` (a duplicate shows the existing patient), patient page with Book |
+| **RC-3 Patient ID recovery at the desk (R4a)** | Identity check (NIC + date of birth, ID shown in person), update mobile or email with a code sent to the new contact, resend the Patient ID | Patient self-service recovery | Staff-assisted recovery: verify identity, contact-change code to the new number / email, resend ID; every step audited | ✅ Done: `/reception/patients/:id/recovery` (NIC + date of birth, resend ID by SMS / email, contact change with a code to the new contact) |
+| **RC-4 Book for a patient (R6)** | From a patient (or `?patient=`): service, doctor, day and time (same slot picker as reschedule), visit type, source (walk-in / phone), payment status (paid at desk / pay later); "slot taken" handling keeps the other inputs; confirmation with print slip | Hold slot, book, payments, print slip | Open the clinic slot / doctor / service lists to reception (today admin-only); walk-in "next free slot today" shortcut | ✅ Done: `/reception/book` (walk-in / phone / desk, service, visit type, any doctor or one doctor, next free times or a day, slot-taken reload, from a chat via convert), `/reception/slip/:id` |
+| **RC-5 Appointment desk (R7, R8)** | Appointment page: arrive (check-in time), start / complete, no-show, reschedule popup, cancel with reason and **who asked** (patient / clinic), take payment (cash / card), print slip | Status changes, reschedule, cancel, payments, print slip; `/clinic/appointments/:id` | Let reception use the appointment detail; record "requested by" on cancel (today it is inferred from the role) | ✅ Done: `/reception/appointments` (shared view); the panel adds take payment (cash / card), print slip, and who asked to cancel (patient / clinic) |
+| **RC-6 Requests & chat inbox (R9)** | One inbox for patient chats and support requests, thread view, quick-reply templates, Convert to booking, Close; unread counts | Conversations, messages, convert to booking, tickets, `/clinic/conversations` and `/clinic/tickets` (admin-only) | Open the inbox lists to reception; quick-reply templates (clinic setting) | ✅ Done: `/reception/chat` (every patient chat at the clinic, staff chats via `GET /clinic/colleagues`, quick replies, Book appointment from a patient chat), `/reception/requests` |
+| **RC-7 Daily reports (R10)** | One day (or a short range): appointments, arrivals, no-shows, cancellations; by doctor and by hour; chart + table; CSV export and print | Reception daily stats and CSV | Use clinic time (today UTC); add breakdown by doctor and hour (reuse the report engine) | ✅ Done: `/reception/reports` (one day: totals, by hour, by doctor, CSV, print) |
 
-**Decisions needed for the Reception section**
+**Decisions for the Reception section (defaults taken; any can change on request)**
 
-1. Walk-ins when every slot is taken (RC-4): refuse, or allow an "extra" booking outside slots?
-2. Payment at the desk (RC-4, RC-5): cash and card only, or also record PayHere links sent to the patient?
-3. Print slip (RC-4, RC-5): browser print of a simple page, or a PDF?
-4. Quick replies (RC-6): fixed set for every clinic, or edited by the clinic admin in Clinic settings?
-5. Can reception deactivate a patient? (Today only clinic admins and super admins can.)
+1. Walk-ins never overbook: the desk offers the next free time (RC-4).
+2. Payment at the desk is cash or card (optional card receipt number); online payments stay with the patient (RC-4, RC-5).
+3. The slip is a browser-printed page (RC-4, RC-5).
+4. Quick replies are one fixed set for every clinic (RC-6).
+5. Reception can't deactivate patients; only clinic admins and super admins can.
+
+## 13. Patient section (P3–P16)
+
+Built after the Reception section (PT-0 to PT-8 done). Patients sign in with their Patient ID and a one-time code (no
+password) and use MediLink mostly on phones, so every screen is designed for one hand first: bottom
+tabs, the main action in the thumb zone, few fields, calm wording. Today `/patient` and `/book` still
+read the **mock** data (`lib/mock`, `lib/clinic-data`); these phases move them to the real API.
+Patients can book at **any** active clinic, so screens show the clinic on every doctor and
+appointment, and times are always shown in that clinic's time zone.
+
+| Phase | Screens | Backend ready | Backend to add | Status |
+| --- | --- | --- | --- | --- |
+| **PT-0 Foundations & profile (P3, P15, P16)** | Bottom tabs (Home · Doctors · Appointments · Messages · Profile) on phones, sidebar on desktop; complete-profile step after first sign-in (skippable); profile with Patient ID (copy), personal details, change mobile or email with a code to the new contact, message preferences (in app / email / SMS), signed-in devices; notifications page and bell | Patient sign-in, `/patients/profile` (get, update), contact code + verify, sessions, notifications | Notification preferences in the profile response and update; patient sessions list and sign-out if not already patient-scoped | ✅ Done: bottom tabs on phones, `/patient/profile` (Patient ID copy, mobile / email change with a code, the P3 form, devices), `/patient/notifications`, bell links |
+| **PT-1 Home (P4)** | Profile completion bar, next appointment card (time in clinic time, doctor, clinic, Get directions, Add to calendar), quick actions (Book, Messages, Support), upcoming and recent visits, latest notifications | `/appointments/mine`, notifications | One "home" call (next appointment, counts, completion) to avoid several round trips | ✅ Done: `/patient` (`GET /patient/home`: completion, next appointment with directions and calendar, quick actions with counts, recent visits, notifications) |
+| **PT-2 Find a doctor (P5)** | Search by doctor name, specialty, service or clinic; filters (clinic, specialty, visit type, available today / this week, language); sort (soonest available, rating, fee); doctor cards with next 3 free times; Services tab; empty state with "Clear filters" | `GET /doctors`, `/specializations`, `/services`, `/clinics` (lists only) | Public doctor search: name / specialty / service / clinic search, filters, next free times and rating per doctor, paging; only active doctors at active clinics | ✅ Done: `/patient/doctors` (`GET /patient/doctors`: search by doctor, specialty, service, clinic or city; clinic, specialty, language, visit type, today / this week; sort by soonest, rating, fee; next 3 times) |
+| **PT-3 Doctor profile & booking (P6, P7, P8)** | Doctor profile (photo, qualifications, languages, experience, rating and reviews, clinic with map link and hours, services and fees); date strip + slot grid; the existing 3-step booking (Time, Details, Review & confirm) on real data, with slot hold, "slot taken" handling that keeps the inputs, visit type, reason; success screen with reference, Add to calendar, reminders | `/doctors/:id/profile` (with slots), `/slots/hold`, `POST /appointments`, booking notifications | Reviews list on the profile; hold expiry shown to the patient; booking rules from clinic settings (how far ahead, same-day cut-off) | ✅ Done: `/patient/doctors/:id`, `/patient/book?doctor=` (3 steps, 5-minute hold, slot-taken keeps inputs, success with calendar and directions); `/book` now leads here |
+| **PT-4 Online payment (P8)** | Optional pay-now step for priced services (PayHere), pay-later at the clinic, receipt on the appointment, failed or cancelled payment message with retry | `POST /payments/payhere/checkout`, PayHere notify, payment records | Payment status on the patient's appointment list and detail; return URL screens (success, cancelled) | ✅ Done: Pay online (PayHere) on the success screen and appointment, only when PayHere is fully set up; `/patient/payments/return` and `/cancelled` (set these as the PayHere return / cancel URLs) |
+| **PT-5 My appointments (P9, P10, P11, P12)** | Upcoming / Past / Cancelled tabs; appointment page with status timeline, doctor, clinic, directions, video link for online visits, payment, booking reference; reschedule (same doctor, new day and time, policy note); cancel with reason (confirmation, policy note); leave a review after a completed visit | `/appointments/mine`, reschedule, cancel, `POST /reviews`, `/consultations/mine` | Patient-scoped appointment detail (`GET /appointments/:id/mine` or similar); cancel / reschedule rules from clinic settings shown before the patient confirms (cut-off hours, fee) | ✅ Done: `/patient/appointments` (Upcoming / Past / Cancelled), `/patient/appointments/:id` (timeline, move, cancel, cut-off rules, review); patients can't move a booking inside the cut-off either |
+| **PT-6 Visit records (P10)** | Past visit details the doctor chose to share: diagnosis summary, advice, prescriptions, follow-up date; print / download | `/consultations/mine`, permission `records.read` | Mark which consultation fields are visible to the patient; follow-up date suggests a booking | ✅ Done: `/patient/records` and on the appointment: only notes the doctor marked shared |
+| **PT-7 Messages (P13)** | Conversation list and thread with a clinic (optionally linked to an appointment), start a new message to a clinic where the patient has an appointment, unread counts, closed chats read-only | Conversations, messages, unread counts (patient can only start chats with clinics they've booked at) | Clinic picker for a new chat (clinics with the patient's appointments); link a chat to an appointment | ✅ Done: `/patient/messages` (`POST /patient/conversations` with a clinic where you've booked; reception is told in the app) |
+| **PT-8 Support requests (P14)** | New request (Inquiry / Complaint / Feedback with star rating / Appointment request) to a clinic; My requests list with status; reply thread (read-only once closed); rate the answer | `POST/GET /support/tickets`, reply, feedback | Patient-scoped ticket detail with the public replies only (internal notes hidden); the reference number (T-XXXXXX) on screen | ✅ Done: `/patient/support` (question / complaint / feedback to a clinic or MediLink), `/patient/support/:id` (replies without internal notes, rate the answer) |
+
+**Decisions for the Patient section (defaults taken; any can change on request)**
+
+1. A patient can book any active clinic straight away.
+2. Online payment is optional for every priced service (pay at the clinic otherwise), and shown only when PayHere is set up.
+3. Visit records show only what the doctor marks "share with patient".
+4. Reviews of completed visits show on the doctor's profile right away (first name only).
+5. Booking for family members is left for later.
+
+### Appointment QR code (done)
+
+Every appointment has an unguessable scan code (created on first use, not the appointment id). Its QR holds `<site>/scan/<code>`: a phone camera opens it, a USB desk scanner types it into **Scan a booking**. The 8-character booking reference works as a typed fallback.
+
+| Who opens it | What they see |
+| --- | --- |
+| Reception / clinic admin at that clinic | `/reception/scan/:code`, `/admin/scan/:code`: booking, full patient details, allergies, payment due, check-in, manage booking, print slip |
+| Doctor at that clinic | `/doctor/scan/:code`: patient summary, allergies, past medical history (submitted consultation notes from every MediLink clinic, newest first) and past visits here |
+| The patient | Their own appointment |
+| Anyone else / another clinic | Not found |
+
+Shown to patients on the booking success screen, the appointment page and a printable invoice (`/patient/appointments/:id/invoice`); also on the reception print slip. Every staff scan is audited. API: `GET /scan/:code`, `GET /patient/appointments/:id/qr`, `GET /patient/appointments/:id/invoice`.

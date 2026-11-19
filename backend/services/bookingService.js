@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { TimeSlot, Appointment, User, Setting, Doctor, Clinic, Service } = require("../models");
+const { TimeSlot, Appointment, User, Doctor, Clinic, Service } = require("../models");
 const AppError = require("../utils/AppError");
 const { notifyUser } = require("./notificationService");
 const clinicSettings = require("./clinicSettingsService");
@@ -125,12 +125,7 @@ const bookAppointment = async ({
   return appointment;
 };
 
-const settingNumber = async (key, fallback, clinicId) => {
-  const setting = await Setting.findOne({ key, $or: [{ clinicId }, { clinicId: null }] }).sort({ clinicId: -1 }).lean();
-  return Number(setting?.value) || fallback;
-};
-
-const cancelAppointment = async ({ appointmentId, actor, reason, clinicId, doctorId, enforcePolicy = true }) => {
+const cancelAppointment = async ({ appointmentId, actor, reason, clinicId, doctorId, enforcePolicy = true, requestedBy }) => {
   const session = await mongoose.startSession();
   let appointment;
   let patientId;
@@ -144,9 +139,9 @@ const cancelAppointment = async ({ appointmentId, actor, reason, clinicId, docto
       if (!appointment) throw new AppError("Active appointment not found", 404);
       patientId = appointment.patientId;
       if (enforcePolicy) {
-        const cutoff = await settingNumber("cancellationCutoffHours", 24, appointment.clinicId);
+        const cutoff = Number(await clinicSettings.get(appointment.clinicId, "cancellationCutoffHours")) || 0;
         if (appointment.startsAt.getTime() - Date.now() < cutoff * 3_600_000) {
-          throw new AppError(`Cancellation is not allowed within ${cutoff} hours of the appointment`, 422);
+          throw new AppError(`Cancelling online isn't possible within ${cutoff} hours of the appointment. Please call the clinic.`, 422, "WITHIN_CUTOFF");
         }
       }
       const timeSlotId = appointment.timeSlotId;
@@ -162,9 +157,10 @@ const cancelAppointment = async ({ appointmentId, actor, reason, clinicId, docto
       }
       appointment.status = "cancelled";
       appointment.cancellationReason = reason;
+      // Staff can record that the patient asked (phone call, at the desk); otherwise it follows the role.
       appointment.cancellationRequestedBy = actor.role === "patient"
         ? "patient"
-        : actor.role === "doctor" ? "doctor" : "clinic";
+        : actor.role === "doctor" ? "doctor" : requestedBy === "patient" ? "patient" : "clinic";
       appointment.activeSlotKey = undefined;
       appointment.timeSlotId = undefined;
       appointment.statusHistory.push({ status: "cancelled", at: new Date(), by: actor._id, note: reason });
@@ -195,6 +191,13 @@ const rescheduleAppointment = async ({ appointmentId, newSlotId, actor, clinicId
       appointment = await Appointment.findOne(filter).session(session);
       if (!appointment) throw new AppError("Active appointment not found", 404);
       patientId = appointment.patientId;
+      // Patients move their own booking only up to the clinic's cut-off, the same rule as cancelling.
+      if (actor.role === "patient") {
+        const cutoff = Number(await clinicSettings.get(appointment.clinicId, "cancellationCutoffHours")) || 0;
+        if (appointment.startsAt.getTime() - Date.now() < cutoff * 3_600_000) {
+          throw new AppError(`Changes aren't possible within ${cutoff} hours of the appointment. Please call the clinic.`, 422, "WITHIN_CUTOFF");
+        }
+      }
       const replacementFilter = { _id: newSlotId, status: "available" };
       if (!allowDifferentDoctor) {
         replacementFilter.doctorId = appointment.doctorId;

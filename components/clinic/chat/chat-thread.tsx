@@ -6,6 +6,7 @@ import { Lock, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { QuickReplies } from "@/components/clinic/support/quick-replies";
 import type { ConversationRow } from "@/components/clinic/support/types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -145,7 +146,16 @@ export function ChatThread({ conversation }: { conversation: ConversationRow }) 
       ) : closed ? (
         <p className="border-t px-4 py-3 text-sm text-muted-foreground sm:px-5">This chat is closed. Start a new one to continue.</p>
       ) : (
-        <form onSubmit={send} className="flex items-end gap-2 border-t px-4 py-3 pb-safe sm:px-5">
+        <form onSubmit={send} className="flex flex-wrap items-end gap-2 border-t px-4 py-3 pb-safe sm:px-5">
+          {conversation.type === "patient_staff" && (
+            <QuickReplies
+              className="basis-full justify-start sm:basis-auto"
+              onPick={(text) => {
+                setBody(text);
+                document.getElementById(`compose-${conversation.id}`)?.focus();
+              }}
+            />
+          )}
           <Label htmlFor={`compose-${conversation.id}`} className="sr-only">
             Message
           </Label>

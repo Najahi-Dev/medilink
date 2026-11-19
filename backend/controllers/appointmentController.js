@@ -16,6 +16,7 @@ const { writeAudit } = require("../services/auditService");
 const { holdSlot, bookAppointment, cancelAppointment, rescheduleAppointment } = require("../services/bookingService");
 const { runInBackground } = require("../services/notificationService");
 const { applyTimeOff } = require("../services/scheduleService");
+const { qrFor } = require("../services/scanService");
 const { generateSlotsForDoctor, ensureRollingSlotsForDoctor } = require("../services/slotService");
 const { parseTime, toDateWithMinutes, overlaps, clinicOpen } = require("../utils/schedule");
 
@@ -239,6 +240,7 @@ exports.cancel = asyncHandler(async (req, res) => {
     clinicId: isClinicRole(req) ? req.clinicId : undefined,
     doctorId,
     enforcePolicy: req.user.role === "patient",
+    requestedBy: isClinicRole(req) ? req.body.requestedBy : undefined,
   });
   await writeAudit(req, { action: "appointment.cancelled", entity: "Appointment", entityId: appointment._id, before, after: appointment, clinicId: appointment.clinicId });
   return response(res, 200, "Appointment cancelled", appointment);
@@ -357,11 +359,12 @@ exports.printSlip = asyncHandler(async (req, res) => {
   const appointment = await Appointment.findOne(filter)
     .populate("patientId", "name patientId mobile")
     .populate({ path: "doctorId", populate: { path: "userId", select: "name" } })
-    .populate("clinicId", "name address phone")
+    .populate("clinicId", "name address phone timezone")
     .populate("serviceId", "name price")
     .lean();
   if (!appointment) throw new AppError("Appointment not found", 404);
-  return response(res, 200, "Print slip data", appointment);
+  // The appointment QR on the slip: reception scans it at check-in, the doctor at the visit.
+  return response(res, 200, "Print slip data", { ...appointment, qr: await qrFor(appointment) });
 });
 
 exports.saveAvailability = asyncHandler(async (req, res) => {
@@ -546,7 +549,7 @@ exports.validators = {
     body("reason").optional().trim().isLength({ max: 1000 }),
     body("bookingSource").optional().isIn(["reception", "phone", "walk_in"]),
   ],
-  cancel: [body("reason").trim().isLength({ min: 3, max: 1000 })],
+  cancel: [body("reason").trim().isLength({ min: 3, max: 1000 }), body("requestedBy").optional().isIn(["patient", "clinic"])],
   doctorAppointments: [
     query("status").optional().isIn(["pending", "confirmed", "arrived", "in_progress", "completed", "cancelled", "no_show", "rescheduled"]),
     query("startDate").optional().isISO8601(),

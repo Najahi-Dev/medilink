@@ -27,3 +27,11 @@ export const formatDayIn = (iso: string | Date, timeZone: string) => formatters(
 
 /** The clinic-local calendar day of an instant, "YYYY-MM-DD". */
 export const dayKeyIn = (iso: string | Date, timeZone: string) => formatters(timeZone).key.format(new Date(iso));
+
+const partsCache = new Map<string, Intl.DateTimeFormat>();
+/** Calendar-page parts of an instant in the clinic's time zone: { weekday: "Fri", day: "20", month: "Nov" }. */
+export const dayPartsIn = (iso: string | Date, timeZone: string) => {
+  if (!partsCache.has(timeZone)) partsCache.set(timeZone, new Intl.DateTimeFormat(LOCALE, { weekday: "short", day: "numeric", month: "short", timeZone }));
+  const parts = Object.fromEntries(partsCache.get(timeZone)!.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return { weekday: parts.weekday ?? "", day: parts.day ?? "", month: parts.month ?? "" };
+};
