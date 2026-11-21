@@ -12,12 +12,16 @@ const Block = ({ className }: { className: string }) => <div className={`skeleto
 export function RouteLoading() {
   useHoldNavigationProgress();
   return (
-    <div className="space-y-6">
-      <div role="status" className="flex items-center gap-3">
-        <Loader size="sm" label="Loading page" />
-        <span className="text-sm font-medium text-muted-foreground" aria-hidden>
-          Loading…
-        </span>
+    <div className="relative">
+      {/* The indicator sits in the middle of the visible area (viewport minus header and page
+          padding), on top of the skeleton, and stays there however tall the skeleton is. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center" style={{ height: "calc(100dvh - 9rem)" }}>
+        <div role="status" className="flex flex-col items-center gap-3 rounded-2xl border bg-card px-8 py-6 shadow-sm">
+          <Loader size="md" label="Loading page" className="text-brand" />
+          <span className="text-sm font-medium text-muted-foreground" aria-hidden>
+            Loading…
+          </span>
+        </div>
       </div>
 
       <div aria-hidden className="space-y-6">
