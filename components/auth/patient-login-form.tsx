@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { WelcomeScreen } from "@/components/brand/welcome-screen";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Lock, ShieldCheck, UserRound } from "lucide-react";
-import { cn } from "cn";
+import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +12,7 @@ import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { useSmsEnabled } from "@/lib/use-sms-enabled";
 import { useCountdown } from "@/lib/use-countdown";
+import { SecureNote, StepLabel } from "./auth-steps";
 import { ChannelPicker } from "./channel-picker";
 import { FormMessage } from "./form-message";
 import { OtpInput, type OtpInputHandle } from "./otp-input";
@@ -22,30 +22,6 @@ import { OtpInput, type OtpInputHandle } from "./otp-input";
 
 type Channel = "sms" | "email";
 const RESEND_SECONDS = 60; // matches the backend's OTP_RESEND_COOLDOWN_SECONDS default
-
-
-/** "Step 1 of 2" above the heading. */
-function StepLabel({ n }: { n: 1 | 2 }) {
-  return (
-    <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">
-      <span className="flex gap-1" aria-hidden>
-        <span className="h-1.5 w-6 rounded-full bg-primary" />
-        <span className={cn("h-1.5 w-6 rounded-full", n === 2 ? "bg-primary" : "bg-border-strong")} />
-      </span>
-      Step <span className="tabular">{n}</span> of <span className="tabular">2</span>
-    </p>
-  );
-}
-
-/** Calm reassurance under each step. */
-function SecureNote() {
-  return (
-    <p className="flex items-start gap-2 border-t pt-4 text-xs text-muted-foreground">
-      <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-      <span>No password needed. Each code works once and expires in a few minutes. MediLink never asks for your code by phone.</span>
-    </p>
-  );
-}
 
 const message = (err: unknown) =>
   err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.";
@@ -140,7 +116,7 @@ export function PatientLoginForm() {
     return (
       <form onSubmit={verify} noValidate className="space-y-5">
         <div className="space-y-3">
-          <StepLabel n={2} />
+          <StepLabel n={2} total={2} />
           <span className="flex size-12 items-center justify-center rounded-xl bg-brand-soft text-primary-strong" aria-hidden>
             <ShieldCheck className="size-6" />
           </span>
@@ -194,7 +170,7 @@ export function PatientLoginForm() {
             Change how I get the code
           </Button>
         </div>
-        <SecureNote />
+        <SecureNote>No password needed. Each code works once and expires in a few minutes. MediLink never asks for your code by phone.</SecureNote>
       </form>
     );
   }
@@ -209,7 +185,7 @@ export function PatientLoginForm() {
       className="space-y-5"
     >
       <div className="space-y-3">
-        <StepLabel n={1} />
+        <StepLabel n={1} total={2} />
         <span className="flex size-12 items-center justify-center rounded-xl bg-brand-soft text-primary-strong" aria-hidden>
           <UserRound className="size-6" />
         </span>
@@ -249,7 +225,7 @@ export function PatientLoginForm() {
         {pending ? "Sending code…" : "Continue"}
         {!pending && <ArrowRight aria-hidden />}
       </Button>
-      <SecureNote />
+      <SecureNote>No password needed. Each code works once and expires in a few minutes. MediLink never asks for your code by phone.</SecureNote>
     </form>
   );
 }

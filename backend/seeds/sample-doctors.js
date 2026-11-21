@@ -63,7 +63,7 @@ const SERVICES = [
 const dryRun = process.argv.includes("--dry-run");
 
 (async () => {
-  await mongoose.connect(process.env.MONGO_LOCAL_URI || process.env.MONGO_URI);
+  await mongoose.connect(process.env.DB_MODE === "atlas" ? process.env.MONGO_ATLAS_URI : process.env.MONGO_LOCAL_URI);
   const hash = await bcrypt.hash(PASSWORD, 12);
 
   for (const s of SERVICES) {

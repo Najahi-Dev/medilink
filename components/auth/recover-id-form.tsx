@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Building2, CircleCheck, Copy, IdCard, ShieldCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, Copy, IdCard, Mail, MessageSquareText, PencilLine, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { DateOfBirthInput, EMPTY_DATE, dateOfBirthFirstId, toIsoDate, type DateParts } from "@/components/forms/date-of-birth-input";
 import { FieldError } from "@/components/forms/field-error";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +15,7 @@ import { ApiError, apiFetch } from "@/lib/api/client";
 import { useSmsEnabled } from "@/lib/use-sms-enabled";
 import { isValidNic } from "@/lib/identity";
 import { useCountdown } from "@/lib/use-countdown";
+import { SecureNote, StepHeader, StepLabel } from "./auth-steps";
 import { ChannelPicker } from "./channel-picker";
 import { FormMessage } from "./form-message";
 import { OtpInput, type OtpInputHandle } from "./otp-input";
@@ -116,23 +116,33 @@ export function RecoverIdForm() {
   if (step === "done" && patientId) {
     return (
       <div className="space-y-6 text-center">
-        <CircleCheck className="mx-auto size-12 text-status-avail-fg" aria-hidden />
+        <div className="flex justify-center">
+          <StepLabel n={3} total={3} />
+        </div>
+        <span className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-status-conf-border bg-status-conf-bg text-status-conf-fg" aria-hidden>
+          <CircleCheck className="size-8" />
+        </span>
         <div>
-          <h1 ref={heading} tabIndex={-1} className="text-2xl leading-tight font-bold tracking-[-0.02em] outline-none">
+          <h1 ref={heading} tabIndex={-1} className="text-2xl leading-tight font-bold tracking-[-0.02em] outline-none sm:text-[1.75rem]">
             Here&apos;s your Patient ID
           </h1>
-          <p className="mt-1 text-muted-foreground">We&apos;ve also sent it to you {channel === "sms" ? "by text message" : "by email"}.</p>
+          <p className="mt-1.5 text-muted-foreground">We&apos;ve also sent it to you {channel === "sms" ? "by text message" : "by email"}, so you have a copy.</p>
         </div>
-        <div className="rounded-2xl border-2 border-primary bg-brand-soft px-4 py-5">
-          <p className="tabular font-mono text-[2rem] leading-none font-semibold tracking-[0.15em] sm:text-[2.5rem]">{patientId}</p>
-          <Button type="button" variant="outline" className="mt-4" onClick={copyId}>
+        <div className="rounded-2xl border-2 border-primary bg-brand-soft px-4 py-6">
+          <p className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Patient ID</p>
+          <p className="tabular mt-2 font-mono text-[2rem] leading-none font-semibold tracking-[0.15em] break-all sm:text-[2.5rem]">{patientId}</p>
+          <Button type="button" variant="outline" className="mt-5 bg-card" onClick={copyId}>
             <Copy aria-hidden />
             Copy Patient ID
           </Button>
         </div>
         <Link href="/patient-login" className={cn(buttonVariants({ size: "lg" }), "w-full")}>
           Sign in now
+          <ArrowRight aria-hidden />
         </Link>
+        <div className="text-left">
+          <SecureNote>Keep your Patient ID private. You&apos;ll use it with a one-time code every time you sign in.</SecureNote>
+        </div>
       </div>
     );
   }
@@ -140,14 +150,23 @@ export function RecoverIdForm() {
   if (step === "verify") {
     return (
       <form onSubmit={verify} noValidate className="space-y-5">
-        <div>
-          <ShieldCheck className="size-8 text-brand" aria-hidden />
-          <h1 ref={heading} tabIndex={-1} className="mt-3 text-2xl leading-tight font-bold tracking-[-0.02em] outline-none">
-            Enter the code we sent
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            If your details match our records, we&apos;ve sent a 6-digit code to your registered {channel === "sms" ? "mobile number" : "email address"}.
-          </p>
+        <StepHeader icon={ShieldCheck} step={2} total={3} title="Enter the code we sent" headingRef={heading}>
+          If your details match our records, we&apos;ve sent a 6-digit code to your registered {channel === "sms" ? "mobile number" : "email address"}.
+        </StepHeader>
+        <div className="flex items-center gap-3 rounded-xl border bg-surface-subtle p-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-card text-primary-strong" aria-hidden>
+            {channel === "sms" ? <MessageSquareText className="size-5" /> : <Mail className="size-5" />}
+          </span>
+          <span className="min-w-0 flex-1 text-sm">
+            <span className="block font-medium">Code sent {channel === "sms" ? "by SMS" : "by email"}</span>
+            <span className="block text-muted-foreground">
+              NIC <span className="tabular font-mono">{nic}</span>
+            </span>
+          </span>
+          <Button type="button" variant="ghost" className="shrink-0 px-3 text-primary" onClick={() => { setStep("identify"); setError(null); }}>
+            <PencilLine aria-hidden />
+            Change
+          </Button>
         </div>
         <div className="space-y-2">
           <p id="rec-code-label" className="text-sm font-medium">6-digit code</p>
@@ -158,25 +177,22 @@ export function RecoverIdForm() {
           {pending && <Loader size="sm" label="Checking" className="text-current" />}
           {pending ? "Checking…" : "Show my Patient ID"}
         </Button>
-        <div className="flex flex-col gap-1">
-          <Button type="button" variant="ghost" disabled={pending || resendIn > 0} onClick={sendCode}>
-            {resendIn > 0 ? <>Send a new code in <span className="tabular">{resendIn}</span>s</> : "Send a new code"}
+        <p className="text-center text-sm text-muted-foreground">
+          Didn&apos;t get it?{" "}
+          <Button type="button" variant="link" className="tabular h-auto p-0 align-baseline text-sm" disabled={pending || resendIn > 0} onClick={sendCode}>
+            {resendIn > 0 ? `Send a new code in ${resendIn}s` : "Send a new code"}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => { setStep("identify"); setError(null); }}>
-            Change my details
-          </Button>
-        </div>
+        </p>
+        <SecureNote>The code works once and expires in a few minutes. MediLink never asks for your code by phone.</SecureNote>
       </form>
     );
   }
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void sendCode(); }} noValidate className="space-y-5">
-      <div>
-        <IdCard className="size-8 text-brand" aria-hidden />
-        <h1 className="mt-3 text-2xl leading-tight font-bold tracking-[-0.02em]">Recover your Patient ID</h1>
-        <p className="mt-1 text-muted-foreground">Confirm who you are and we&apos;ll send a code to the mobile or email you registered with.</p>
-      </div>
+      <StepHeader icon={IdCard} step={1} total={3} title="Recover your Patient ID" headingRef={heading}>
+        Confirm who you are and we&apos;ll send a code to the mobile or email you registered with.
+      </StepHeader>
       <div className="space-y-2">
         <Label htmlFor="rec-nic">NIC number</Label>
         <Input id="rec-nic" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="951234567V or 199512345678" value={nic} onChange={(e) => setNic(e.currentTarget.value.toUpperCase())} aria-invalid={!!fieldErrors.nic || undefined} aria-describedby={fieldErrors.nic ? "rec-nic-error" : undefined} className="tabular" />
@@ -191,12 +207,9 @@ export function RecoverIdForm() {
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending && <Loader size="sm" label="Sending" className="text-current" />}
         {pending ? "Sending…" : "Send code"}
+        {!pending && <ArrowRight aria-hidden />}
       </Button>
-      <Alert>
-        <Building2 aria-hidden />
-        <AlertTitle>No longer have that mobile or email?</AlertTitle>
-        <AlertDescription>Visit the clinic reception with your NIC. They can check your identity, update your contact details and resend your Patient ID.</AlertDescription>
-      </Alert>
+      <SecureNote>We only use your NIC and date of birth to find your record. Nothing is shown until you enter the code.</SecureNote>
     </form>
   );
 }
