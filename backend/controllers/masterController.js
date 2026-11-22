@@ -470,7 +470,20 @@ const createStaffAccount = async (req, { role, clinicId, doctorDetails }) => {
     const membership = await ClinicStaff.create({ userId: user._id, clinicId, role, isActive: user.isActive });
     let doctor;
     if (role === "doctor") doctor = await Doctor.create({ ...doctorDetails, userId: user._id, clinicId });
-    if (user.email) await sendEmail(user.email, "Your MediLink staff account", `Temporary password: ${password}. Change it at first sign-in.`);
+    // The temporary password only reaches the person by email, so an account whose email fails
+    // is useless: roll it back (below) and say why, instead of a bare 500.
+    if (user.email) {
+      try {
+        await sendEmail(user.email, "Your MediLink staff account", `Temporary password: ${password}. Change it at first sign-in.`);
+      } catch (mailError) {
+        console.error("Staff invite email failed:", mailError.message);
+        throw new AppError(
+          "We couldn't send the email with the temporary password, so the account wasn't created. Check the email (SMTP) settings under System settings, then try again.",
+          503,
+          "EMAIL_NOT_SENT",
+        );
+      }
+    }
     await writeAudit(req, { action: `${role}.created`, entity: role === "doctor" ? "Doctor" : "ClinicStaff", entityId: doctor?._id || membership._id, clinicId, after: { user: publicUser(user), membership, doctor } });
     return { user, membership, doctor, temporaryPassword: password };
   } catch (error) {

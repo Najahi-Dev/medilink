@@ -29,6 +29,12 @@ const getTransport = () => {
     port: smtp.port,
     secure: smtp.secure,
     auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
+    // Fail fast. Nodemailer waits up to 2 minutes by default, and a host that blocks SMTP ports
+    // (e.g. some cloud plans block 25/465/587) just drops packets, so requests would hang until
+    // the frontend's own timeout turned them into a vague 500.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
   transportKey = key;
   return transport;
