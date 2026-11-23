@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Bell,
+  BellRing,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -18,6 +19,7 @@ import {
   Settings,
   ShieldCheck,
   Stethoscope,
+  Trash2,
   UserCog,
   UserRound,
   Users,
@@ -79,6 +81,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/clinic", label: "Clinic details", icon: Building2, group: "Clinic", phase: "CA-1" },
     { href: "/admin/services", label: "Services", icon: HeartPulse, group: "Clinic", phase: "CA-2" },
     { href: "/admin/settings", label: "Clinic settings", icon: Settings, group: "Clinic", phase: "CA-8" },
+    { href: "/admin/push", label: "Push notifications", icon: BellRing, group: "Clinic", phase: "PUSH" },
     { href: "/admin/tickets", label: "Complaints & inquiries", icon: ClipboardList, group: "Communication", phase: "CA-10" },
     { href: "/admin/chat", label: "Chat", icon: MessagesSquare, group: "Communication", phase: "CA-10" },
     { href: "/admin/reports", label: "Reports", icon: BarChart3, group: "Insights", phase: "CA-9" },
@@ -93,6 +96,8 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/super-admin/reports", label: "Reports", icon: BarChart3, group: "Insights", phase: "SA-7" },
     { href: "/super-admin/audit-logs", label: "Audit logs", icon: FileClock, group: "Insights", phase: "SA-5" },
     { href: "/super-admin/settings", label: "System settings", icon: Settings, group: "System", phase: "SA-8" },
+    { href: "/super-admin/push", label: "Push notifications", icon: BellRing, group: "System", phase: "PUSH" },
+    { href: "/super-admin/delete-records", label: "Delete records", icon: Trash2, group: "System", phase: "SA-9" },
     { href: "/super-admin/profile", label: "Profile & security", icon: ShieldCheck, group: "Account", phase: "SA-1" },
   ],
 };
@@ -155,7 +160,7 @@ export const BOTTOM_TABS: Record<Role, { tabs: BottomTab[]; more: boolean }> = {
 };
 
 /** Screens with their own fixed bottom action bar: the tabs step aside there. */
-export const TABS_HIDDEN_ON = ["/patient/book", "/reception/book", "/super-admin/users/roles"];
+export const TABS_HIDDEN_ON = ["/patient/book", "/reception/book", "/super-admin/users/roles", "/super-admin/push", "/admin/push"];
 
 /** Window event the "More" tab sends to open the menu drawer (MobileNav listens). */
 export const OPEN_MENU_EVENT = "medilink:open-menu";

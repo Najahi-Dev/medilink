@@ -17,7 +17,8 @@ const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
 const pagination = require("../utils/pagination");
 const { writeAudit, snapshot } = require("../services/auditService");
-const { sendEmail } = require("../services/emailService");
+const { sendTemplate } = require("../services/emailService");
+const { temporaryPasswordEmail } = require("../services/emailTemplates");
 const { cancelAppointment, rescheduleAppointment } = require("../services/bookingService");
 
 const publicUser = (user) => {
@@ -76,7 +77,7 @@ exports.listStaff = list(ClinicStaff, { clinicField: "clinicId", extraFilter: (r
 
 exports.listPatients = asyncHandler(async (req, res) => {
   const { page, limit, skip, sort } = pagination(req.query);
-  const filter = { role: "patient" };
+  const filter = { role: "patient", deletedAt: null };
   if (req.user.role !== "super_admin") filter._id = { $in: await findPatientIdsForClinic(ensureClinic(req)) };
   if (req.query.isActive === "true") filter.isActive = true;
   if (req.query.isActive === "false") filter.isActive = false;
@@ -118,6 +119,7 @@ exports.searchPatients = asyncHandler(async (req, res) => {
   const ownIds = req.user.role === "super_admin" ? null : await findPatientIdsForClinic(clinicId);
   const ownFilter = {
     role: "patient",
+    deletedAt: null,
     ...(ownIds ? { _id: { $in: ownIds } } : {}),
     $or: ["name", "email", "mobile", "nic", "patientId"].map((field) => ({ [field]: { $regex: escaped, $options: "i" } })),
   };
@@ -133,7 +135,7 @@ exports.searchPatients = asyncHandler(async (req, res) => {
     // Elsewhere in MediLink (e.g. registered online, never visited here): exact contact matches,
     // plus name matches from 3 letters. Returned masked; the desk confirms identity before booking.
     exact.length || term.length >= 3
-      ? User.find({ role: "patient", $or: [...exact, ...(term.length >= 3 ? [{ name: { $regex: escaped, $options: "i" } }] : [])] }).select(fields).sort({ name: 1 }).limit(10).lean()
+      ? User.find({ role: "patient", deletedAt: null, $or: [...exact, ...(term.length >= 3 ? [{ name: { $regex: escaped, $options: "i" } }] : [])] }).select(fields).sort({ name: 1 }).limit(10).lean()
       : [],
   ]);
 
@@ -407,6 +409,7 @@ exports.reactivateDoctor = asyncHandler(async (req, res) => {
   if (req.user.role !== "super_admin") filter.clinicId = ensureClinic(req);
   const doctor = await Doctor.findOne(filter);
   if (!doctor) throw new AppError("Doctor not found", 404);
+  if (await User.exists({ _id: doctor.userId, deletedAt: { $ne: null } })) throw new AppError("This doctor account was deleted and can no longer be reactivated", 422, "ACCOUNT_DELETED");
   const clinic = await Clinic.findOne({ _id: doctor.clinicId, isActive: true });
   if (!clinic) throw new AppError("Reactivate the clinic first", 422);
   const before = { isActive: doctor.isActive };
@@ -444,7 +447,8 @@ exports.updateStaff = asyncHandler(async (req, res) => {
 const createStaffAccount = async (req, { role, clinicId, doctorDetails }) => {
   if (req.user.role !== "super_admin") ensureClinic(req);
   if (!clinicId) throw new AppError("clinicId is required", 422);
-  if (!(await Clinic.exists({ _id: clinicId, isActive: true }))) throw new AppError("Active clinic not found", 404);
+  const clinic = await Clinic.findOne({ _id: clinicId, isActive: true }).select("name").lean();
+  if (!clinic) throw new AppError("Active clinic not found", 404);
   if (await User.exists({ email: req.body.email })) {
     throw new AppError("An account with this email already exists", 409, "EMAIL_IN_USE");
   }
@@ -474,7 +478,7 @@ const createStaffAccount = async (req, { role, clinicId, doctorDetails }) => {
     // is useless: roll it back (below) and say why, instead of a bare 500.
     if (user.email) {
       try {
-        await sendEmail(user.email, "Your MediLink staff account", `Temporary password: ${password}. Change it at first sign-in.`);
+        await sendTemplate(user.email, temporaryPasswordEmail({ kind: "welcome", name: user.name, email: user.email, role, clinicName: clinic.name, password }));
       } catch (mailError) {
         console.error("Staff invite email failed:", mailError.message);
         throw new AppError(
@@ -531,7 +535,7 @@ exports.createClinicAdmin = asyncHandler(async (req, res) => {
  */
 exports.listClinicAdmins = asyncHandler(async (req, res) => {
   const { page, limit, skip } = pagination(req.query);
-  const filter = { role: "clinic_admin" };
+  const filter = { role: "clinic_admin", deletedAt: null };
   if (req.query.status === "active") filter.isActive = true;
   if (req.query.status === "inactive") filter.isActive = false;
   if (req.query.clinicId) {
@@ -596,7 +600,8 @@ async function clinicsFor(users) {
  */
 exports.listUsers = asyncHandler(async (req, res) => {
   const { page, limit, skip } = pagination(req.query);
-  const filter = {};
+  // Deleted (anonymised) accounts are gone from every list; their history still shows "Deleted user".
+  const filter = { deletedAt: null };
   if (USER_ROLES.includes(req.query.role)) filter.role = req.query.role;
   if (req.query.status === "active" || req.query.isActive === "true") filter.isActive = true;
   if (req.query.status === "inactive" || req.query.isActive === "false") filter.isActive = false;
@@ -654,7 +659,7 @@ exports.getUserDetail = asyncHandler(async (req, res) => {
 
 /** Move a clinic admin to another clinic (S4 "Reassign clinic"). Their sessions end so the new scope applies. */
 exports.reassignClinicAdmin = asyncHandler(async (req, res) => {
-  const user = await User.findOne({ _id: req.params.id, role: "clinic_admin" });
+  const user = await User.findOne({ _id: req.params.id, role: "clinic_admin", deletedAt: null });
   if (!user) throw new AppError("Clinic admin not found", 404);
   const clinic = await Clinic.findOne({ _id: req.body.clinicId, isActive: true }).select("name code");
   if (!clinic) throw new AppError("Choose an active clinic", 422, "CLINIC_INACTIVE");
@@ -703,7 +708,7 @@ exports.updatePatient = asyncHandler(async (req, res) => {
 });
 
 exports.changeRole = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id).select("+passwordHash");
+  const user = await User.findOne({ _id: req.params.id, deletedAt: null }).select("+passwordHash");
   if (!user) throw new AppError("User not found", 404);
   if (user.role === "super_admin" || req.body.role === "super_admin") throw new AppError("Super admin role cannot be changed through this endpoint", 403, "PROTECTED_ACCOUNT");
   if (!user.isActive) throw new AppError("Reactivate this account before changing its role", 422, "ACCOUNT_INACTIVE");
@@ -749,7 +754,7 @@ exports.changeRole = asyncHandler(async (req, res) => {
   await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
   await writeAudit(req, { action: "user.role.changed", entity: "User", entityId: user._id, before, after: publicUser(user), flagged: true });
   if (temporaryPassword && user.email) {
-    await sendEmail(user.email, "MediLink role changed", `Your temporary password is ${temporaryPassword}. Change it at first sign-in.`);
+    await sendTemplate(user.email, temporaryPasswordEmail({ kind: "role", name: user.name, email: user.email, role: user.role, password: temporaryPassword }));
   }
   return response(res, 200, "Role updated and sessions revoked", { user: publicUser(user), email: user.email, ...(temporaryPassword ? devOnly(temporaryPassword) : {}) });
 });
@@ -829,7 +834,7 @@ exports.changeUserClinic = asyncHandler(async (req, res) => {
 });
 
 exports.resetUserPassword = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id);
+  const user = await User.findOne({ _id: req.params.id, deletedAt: null });
   if (!user || user.role === "patient") throw new AppError("Staff account not found", 404);
   const before = { mustChangePassword: user.mustChangePassword, sessionVersion: user.sessionVersion };
   const temporaryPassword = randomPassword();
@@ -839,7 +844,7 @@ exports.resetUserPassword = asyncHandler(async (req, res) => {
   await user.save();
   await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
   await writeAudit(req, { action: "user.password.reset", entity: "User", entityId: user._id, before, after: { mustChangePassword: true, sessionVersion: user.sessionVersion }, flagged: true });
-  if (user.email) await sendEmail(user.email, "MediLink password reset", `Temporary password: ${temporaryPassword}. Change it at first sign-in.`);
+  if (user.email) await sendTemplate(user.email, temporaryPasswordEmail({ kind: "reset", name: user.name, email: user.email, role: user.role, password: temporaryPassword }));
   return response(res, 200, "Temporary password sent to the user", { email: user.email, ...devOnly(temporaryPassword) });
 });
 
@@ -854,7 +859,7 @@ exports.forceLogout = asyncHandler(async (req, res) => {
 });
 
 exports.setUserActive = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id);
+  const user = await User.findOne({ _id: req.params.id, deletedAt: null });
   if (!user || user.role === "super_admin") throw new AppError("User not found or protected", 404);
   if (user.role === "doctor") throw new AppError("Use the doctor deactivation endpoint to resolve future appointments", 422);
   const before = { isActive: user.isActive, sessionVersion: user.sessionVersion };
@@ -926,7 +931,7 @@ exports.deactivateDoctor = asyncHandler(async (req, res) => {
 });
 
 exports.deactivatePatient = asyncHandler(async (req, res) => {
-  const patient = await User.findOne({ _id: req.params.id, role: "patient" });
+  const patient = await User.findOne({ _id: req.params.id, role: "patient", deletedAt: null });
   if (!patient) throw new AppError("Patient not found", 404);
   if (req.user.role !== "super_admin" && !(await Appointment.exists({ patientId: patient._id, clinicId: ensureClinic(req) }))) {
     throw new AppError("Patient not found in this clinic", 404);

@@ -296,8 +296,8 @@ exports.replyTicket = asyncHandler(async (req, res) => {
       type: "support.reply",
       title: "Support ticket updated",
       body: `There is a reply to: ${ticket.subject}`,
-      data: { ticketId: ticket._id },
-    });
+      data: { ticketId: ticket._id, clinicId: ticket.clinicId },
+    }, { sms: false }); // replies go by browser push and email, never SMS
   }
   if (req.user.role === "patient") ticket.messages = ticket.messages.filter((message) => !message.internal);
   return response(res, 200, "Support ticket updated", ticket);

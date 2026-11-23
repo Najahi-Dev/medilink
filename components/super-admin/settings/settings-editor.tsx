@@ -8,7 +8,8 @@ import {
   CreditCard,
   CalendarClock,
   KeyRound,
-  Plug,
+  Mail,
+  MessageSquareText,
   RotateCcw,
   Settings2,
   ShieldCheck,
@@ -41,7 +42,8 @@ const TAB_ICON: Record<string, LucideIcon> = {
   notifications: Bell,
   payments: CreditCard,
   appointments: CalendarClock,
-  integrations: Plug,
+  email: Mail,
+  sms: MessageSquareText,
   maintenance: Construction,
 };
 
@@ -79,8 +81,10 @@ export function SettingsEditor({
 }) {
   const router = useRouter();
   const [tabs, setTabs] = useState(initial);
+  // "integrations" was split into Email and SMS; old links land on Email.
+  const wanted = initialTab === "integrations" ? "email" : initialTab;
   const [activeId, setActiveId] = useState(
-    initial.some((t) => t.id === initialTab) ? initialTab! : initial[0].id,
+    initial.some((t) => t.id === wanted) ? wanted! : initial[0].id,
   );
   const [draft, setDraft] = useState<Draft>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -332,8 +336,8 @@ export function SettingsEditor({
               </div>
             </div>
           </form>
-          {tab.id === "integrations" && <SmsBalance unsaved={dirty.length > 0} />}
-          {tab.id === "integrations" && <TestSms unsaved={dirty.length > 0} />}
+          {tab.id === "sms" && <SmsBalance unsaved={dirty.length > 0} />}
+          {tab.id === "sms" && <TestSms unsaved={dirty.length > 0} />}
         </div>
       </div>
     </div>

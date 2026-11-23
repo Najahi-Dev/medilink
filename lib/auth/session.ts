@@ -20,6 +20,7 @@ export function toSessionUser(user: BackendUser): SessionUser | null {
     mustChangePassword: Boolean(user.mustChangePassword),
     clinicId: user.clinic?.id,
     clinic: user.clinic ?? null,
+    avatarVersion: user.avatarVersion ?? null,
   };
 }
 

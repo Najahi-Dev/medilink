@@ -67,7 +67,10 @@ const safeUser = (user) => ({
   patientId: user.role === "patient" ? user.patientId : undefined,
   mustChangePassword: user.mustChangePassword,
   isProfileComplete: user.isProfileComplete,
+  avatarVersion: avatarVersion(user),
 });
+/** Changes whenever the profile photo does, so the browser refetches it; null without a photo. */
+const avatarVersion = (user) => (user.avatarUpdatedAt ? new Date(user.avatarUpdatedAt).getTime().toString(36) : null);
 const rememberMeFromChallenge = (token) => Boolean(jwt.decode(token)?.rm);
 const maskEmail = (email) => {
   if (!email) return null;
@@ -628,6 +631,7 @@ exports.me = asyncHandler(async (req, res) => {
     isProfileComplete: user.isProfileComplete,
     notificationPreferences: user.notificationPreferences,
     lastLoginAt: user.lastLoginAt,
+    avatarVersion: avatarVersion(user),
     mfaEnabled: user.mfaEnabled,
     backupCodesRemaining: user.role === "super_admin" ? (user.backupCodeHashes || []).length : undefined,
     clinic,

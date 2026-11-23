@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { apiFetch } from "@/lib/api/client";
 import { formatCount } from "@/lib/format";
+import { DeleteClinicButton } from "@/components/super-admin/delete-forever";
 import { ClinicDetails } from "./clinic-details";
 import { ClinicForm } from "./clinic-form";
 import type { ClinicSummary } from "./types";
@@ -126,6 +127,7 @@ export function ClinicActions({ clinic }: { clinic: ClinicSummary }) {
           onConfirm={reactivate}
         />
       )}
+      <DeleteClinicButton id={clinic._id} name={clinic.name} />
     </div>
   );
 }

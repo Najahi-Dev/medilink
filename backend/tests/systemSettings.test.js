@@ -123,7 +123,7 @@ test("SMSlenz: sends the documented request, normalises numbers and reports refu
   assert.throws(() => sms.toSriLankanE164("12"));
 
   await invoke(controller.saveTab, {
-    params: { tab: "integrations" },
+    params: { tab: "sms" },
     body: { values: { "integrations.smsProvider": "smslenz", "integrations.smslenzUserId": "12", "integrations.smslenzApiKey": "key-123", "notifications.smsFrom": "SMSlenzDEMO" } },
   });
   const realFetch = global.fetch;

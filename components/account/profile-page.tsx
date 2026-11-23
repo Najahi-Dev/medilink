@@ -1,4 +1,7 @@
-import { Building2, CircleAlert, KeyRound, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
+import { BellRing, Building2, Camera, CircleAlert, KeyRound, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
+import { PushToggle } from "@/components/account/push-toggle";
+import { AvatarUpload } from "@/components/account/avatar-upload";
+import { initialsOf } from "@/lib/avatar";
 import { PersonalDetailsForm } from "@/components/account/personal-details-form";
 import { SessionsList, type SessionRow } from "@/components/account/sessions-list";
 import { TwoStepCard } from "@/components/account/two-step-card";
@@ -19,6 +22,7 @@ type Me = {
   mobile?: string;
   role: string;
   lastLoginAt?: string;
+  avatarVersion?: string | null;
   mfaEnabled?: boolean;
   backupCodesRemaining?: number;
   clinic?: { name: string; code: string } | null;
@@ -99,6 +103,10 @@ export async function ProfilePage({ role }: { role: Role }) {
           one; a single column below xl. */}
       <div className="grid items-start gap-6 xl:grid-cols-2">
         <div className="min-w-0 space-y-6">
+          <Panel id="photo" icon={Camera} title="Profile photo">
+            <AvatarUpload initials={initialsOf(account.name)} version={account.avatarVersion ?? null} />
+          </Panel>
+
           <Panel id="personal" icon={UserRound} title="Personal details">
             <PersonalDetailsForm name={account.name} email={account.email} mobile={account.mobile} />
           </Panel>
@@ -136,6 +144,10 @@ export async function ProfilePage({ role }: { role: Role }) {
         <div className="min-w-0 space-y-6">
           <Panel id="password" icon={KeyRound} title="Password">
             <ChangePasswordForm forced={false} embedded />
+          </Panel>
+
+          <Panel id="push" icon={BellRing} title="Browser notifications">
+            <PushToggle />
           </Panel>
 
           <Panel id="sessions" icon={MonitorSmartphone} title="Signed-in devices">

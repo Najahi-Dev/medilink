@@ -2,6 +2,7 @@ const express = require("express");
 const { param } = require("express-validator");
 const limits = require("../middleware/rateLimits");
 const auth = require("../controllers/authController");
+const avatar = require("../controllers/avatarController");
 const { authenticate, authorize, requirePasswordChanged } = require("../middleware/auth");
 const validate = require("../middleware/validate");
 
@@ -35,5 +36,9 @@ router.patch("/patients/profile", authenticate, authorize("patient"), auth.valid
 router.post("/sessions/:id/revoke", authenticate, requirePasswordChanged, param("id").isMongoId(), validate, auth.revokeSession);
 router.patch("/profile", authenticate, requirePasswordChanged, authorize("doctor", "receptionist", "clinic_admin", "super_admin"), auth.validators.ownProfile, validate, auth.updateOwnProfile);
 router.get("/me", authenticate, requirePasswordChanged, auth.me);
+// Own profile photo, any role. Only the owner can read it (health app: no photo directory).
+router.get("/avatar", authenticate, requirePasswordChanged, avatar.get);
+router.put("/avatar", authenticate, requirePasswordChanged, avatar.validators.upload, validate, avatar.upload);
+router.delete("/avatar", authenticate, requirePasswordChanged, avatar.remove);
 
 module.exports = router;

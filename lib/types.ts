@@ -33,6 +33,8 @@ export type User = {
 export type SessionUser = Pick<User, "id" | "role" | "name" | "email" | "clinicId" | "mustChangePassword"> & {
   /** Clinic staff only: the clinic they work at now (from /auth/me). */
   clinic?: { id: string; name: string; code: string; isActive: boolean } | null;
+  /** Changes when the profile photo does (null: no photo). See lib/avatar.ts. */
+  avatarVersion?: string | null;
 };
 
 // ---------- Clinics & services ----------

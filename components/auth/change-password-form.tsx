@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
+import { ConfirmPasswordField } from "./confirm-password-field";
 import { FormMessage } from "./form-message";
 import { PasswordInput } from "./password-input";
 import { PasswordRules, passwordMeetsRules } from "./password-rules";
@@ -18,6 +19,7 @@ export function ChangePasswordForm({ forced, embedded = false }: { forced: boole
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const currentRef = useRef<HTMLInputElement>(null);
   const newRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -27,6 +29,7 @@ export function ChangePasswordForm({ forced, embedded = false }: { forced: boole
     const form = new FormData(e.currentTarget);
     const currentPassword = String(form.get("current") ?? "");
     const confirm = String(form.get("confirm") ?? "");
+    setSubmitted(true);
     if (!currentPassword) {
       setError(forced ? "Enter the temporary password from your email." : "Enter your current password.");
       currentRef.current?.focus();
@@ -43,7 +46,7 @@ export function ChangePasswordForm({ forced, embedded = false }: { forced: boole
       return;
     }
     if (password !== confirm) {
-      setError("The two new passwords don't match.");
+      setError(null); // shown under "Confirm new password"
       confirmRef.current?.focus();
       return;
     }
@@ -94,10 +97,7 @@ export function ChangePasswordForm({ forced, embedded = false }: { forced: boole
         />
         <PasswordRules password={password} id="password-rules" />
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="confirm">Confirm new password</Label>
-        <PasswordInput ref={confirmRef} id="confirm" name="confirm" autoComplete="new-password" />
-      </div>
+      <ConfirmPasswordField ref={confirmRef} password={password} submitted={submitted} />
       <FormMessage id={errorId} error={error} />
       <Button
         type="submit"

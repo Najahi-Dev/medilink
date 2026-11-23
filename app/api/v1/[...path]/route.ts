@@ -22,6 +22,7 @@ const ALLOWED_AUTH_PATHS = [
   /^auth\/sessions$/,
   /^auth\/sessions\/[a-f0-9]{24}\/revoke$/,
   /^auth\/super-admin\/mfa\/backup-codes$/,
+  /^auth\/avatar$/,
 ];
 const PASSTHROUGH_RESPONSE_HEADERS = ["content-type", "content-disposition", "ratelimit", "ratelimit-policy", "retry-after"];
 
@@ -79,7 +80,9 @@ async function handle(req: NextRequest, ctx: Ctx) {
     return fail(503, "BACKEND_UNAVAILABLE", "MediLink is temporarily unavailable. Please try again in a moment.");
   }
 
-  const headers = new Headers({ "Cache-Control": "no-store" });
+  // The profile photo URL carries ?v=<version>, so this browser may keep it; everything else is no-store.
+  const cacheable = target === "auth/avatar" && req.method === "GET" && upstream.ok;
+  const headers = new Headers({ "Cache-Control": cacheable ? "private, max-age=86400" : "no-store" });
   for (const name of PASSTHROUGH_RESPONSE_HEADERS) {
     const value = upstream.headers.get(name);
     if (value) headers.set(name, value);

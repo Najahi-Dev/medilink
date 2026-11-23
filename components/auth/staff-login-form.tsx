@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { WelcomeScreen } from "@/components/brand/welcome-screen";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Copy, KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,8 +33,7 @@ const NOTICES: Record<string, string> = {
 const message = (err: unknown) =>
   err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.";
 
-export function StaffLoginForm() {
-  const router = useRouter();
+export function StaffLoginForm() {
   const params = useSearchParams();
   const next = params.get("next") ?? undefined;
   const notice = NOTICES[params.get("notice") ?? ""] ?? null;
@@ -64,8 +63,10 @@ export function StaffLoginForm() {
   const [leaving, setLeaving] = useState(false);
   const go = (path: string) => {
     setLeaving(true);
-    router.replace(path);
-    router.refresh();
+    // A full page load, not a client-side route change: the new session cookies are always sent,
+    // and if the dashboard fails or redirects, the browser shows that instead of this overlay
+    // spinning forever.
+    window.location.replace(path);
   };
 
   const restart = (text: string) => {

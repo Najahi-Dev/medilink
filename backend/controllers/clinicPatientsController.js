@@ -49,7 +49,7 @@ exports.list = asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 25));
   const ids = await linkedIds(req.clinicId);
-  const filter = { role: "patient", _id: { $in: ids } };
+  const filter = { role: "patient", _id: { $in: ids }, deletedAt: null };
   if (req.query.status === "active") filter.isActive = true;
   if (req.query.status === "inactive") filter.isActive = false;
   if (req.query.search?.trim()) {

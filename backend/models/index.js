@@ -68,8 +68,16 @@ const userSchema = new Schema(
       email: { type: Boolean, default: true },
       sms: { type: Boolean, default: true },
       inApp: { type: Boolean, default: true },
+      // Browser push to the devices this person switched it on for (Profile).
+      push: { type: Boolean, default: true },
     },
     lastLoginAt: Date,
+    // When the profile photo last changed (null: none). The photo itself lives in Avatar; this is
+    // its cache-busting version in /auth/me.
+    avatarUpdatedAt: Date,
+    // Set when a super admin deletes the account: personal details are wiped (anonymised) and it
+    // can never sign in again; the document stays so past visits and payments keep their owner.
+    deletedAt: { type: Date, index: true },
   },
   timestamps,
 );
@@ -317,7 +325,7 @@ const notificationSchema = new Schema(
     title: { type: String, required: true },
     body: { type: String, required: true },
     data: Schema.Types.Mixed,
-    channels: [{ type: String, enum: ["in_app", "email", "sms"] }],
+    channels: [{ type: String, enum: ["in_app", "email", "sms", "push"] }],
     readAt: Date,
     sentAt: Date,
   },
@@ -382,6 +390,31 @@ const rolePermissionSchema = new Schema(
   { timestamps: true },
 );
 
+// Profile photos, one per user, kept out of User so user queries stay small. The browser crops and
+// resizes to 256 px before upload, so each is a few tens of KB (max 300 KB, checked on upload).
+const avatarSchema = new Schema(
+  {
+    userId: { ...ref("User", true), unique: true },
+    data: { type: Buffer, required: true },
+    contentType: { type: String, enum: ["image/jpeg", "image/png", "image/webp"], required: true },
+    size: { type: Number, required: true },
+  },
+  { timestamps: true },
+);
+
+// Browser push subscriptions: one per browser/device a person switched notifications on for.
+// The endpoint is the browser vendor's push URL; p256dh and auth are the keys to encrypt for it.
+const pushSubscriptionSchema = new Schema(
+  {
+    userId: { ...ref("User", true), index: true },
+    endpoint: { type: String, required: true, unique: true },
+    keys: { p256dh: { type: String, required: true }, auth: { type: String, required: true } },
+    userAgent: String,
+    lastSuccessAt: Date,
+  },
+  { timestamps: true },
+);
+
 const definitions = {
   User: userSchema,
   Specialization: specializationSchema,
@@ -403,6 +436,8 @@ const definitions = {
   Setting: settingSchema,
   LoginSession: loginSessionSchema,
   RolePermission: rolePermissionSchema,
+  Avatar: avatarSchema,
+  PushSubscription: pushSubscriptionSchema,
 };
 
 module.exports = Object.fromEntries(

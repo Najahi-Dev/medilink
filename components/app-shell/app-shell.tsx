@@ -16,6 +16,7 @@ import { SidebarToggle } from "./sidebar-toggle";
 import "./sidebar-rail.css";
 import { SignOutButton } from "./sign-out-button";
 import { UserMenu } from "./user-menu";
+import { avatarUrl, initialsOf } from "@/lib/avatar";
 
 // Signed-in layout for every role: sidebar on lg+, header + drawer below.
 // The frame is static (prerendered); the user badge and page content stream in after the
@@ -105,13 +106,7 @@ async function TopBarActions({ role }: { role: Role }) {
   const unread = await apiGet<{ notifications: number }>("notifications/unread-count");
   const clinic = user.clinic?.name;
   const count = unread.ok ? unread.body.data.notifications : 0;
-  const initials = user.name
-    .replace(/^Dr\.?\s+/i, "")
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = initialsOf(user.name);
   const home = ROLE_HOME[role];
   return (
     <>
@@ -121,6 +116,7 @@ async function TopBarActions({ role }: { role: Role }) {
         name={user.name}
         subtitle={clinic ?? ROLE_LABEL[role]}
         initials={initials}
+        avatarSrc={avatarUrl(user.avatarVersion)}
         profileHref={`${home}/profile`}
         signInPath={role === "patient" ? "/patient-login" : "/login"}
       />
