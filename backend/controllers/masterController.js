@@ -409,6 +409,7 @@ exports.reactivateDoctor = asyncHandler(async (req, res) => {
   if (req.user.role !== "super_admin") filter.clinicId = ensureClinic(req);
   const doctor = await Doctor.findOne(filter);
   if (!doctor) throw new AppError("Doctor not found", 404);
+  if (await User.exists({ _id: doctor.userId, deletedAt: { $ne: null } })) throw new AppError("This doctor account was deleted and can no longer be reactivated", 422, "ACCOUNT_DELETED");
   const clinic = await Clinic.findOne({ _id: doctor.clinicId, isActive: true });
   if (!clinic) throw new AppError("Reactivate the clinic first", 422);
   const before = { isActive: doctor.isActive };
@@ -658,7 +659,7 @@ exports.getUserDetail = asyncHandler(async (req, res) => {
 
 /** Move a clinic admin to another clinic (S4 "Reassign clinic"). Their sessions end so the new scope applies. */
 exports.reassignClinicAdmin = asyncHandler(async (req, res) => {
-  const user = await User.findOne({ _id: req.params.id, role: "clinic_admin" });
+  const user = await User.findOne({ _id: req.params.id, role: "clinic_admin", deletedAt: null });
   if (!user) throw new AppError("Clinic admin not found", 404);
   const clinic = await Clinic.findOne({ _id: req.body.clinicId, isActive: true }).select("name code");
   if (!clinic) throw new AppError("Choose an active clinic", 422, "CLINIC_INACTIVE");
@@ -707,7 +708,7 @@ exports.updatePatient = asyncHandler(async (req, res) => {
 });
 
 exports.changeRole = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id).select("+passwordHash");
+  const user = await User.findOne({ _id: req.params.id, deletedAt: null }).select("+passwordHash");
   if (!user) throw new AppError("User not found", 404);
   if (user.role === "super_admin" || req.body.role === "super_admin") throw new AppError("Super admin role cannot be changed through this endpoint", 403, "PROTECTED_ACCOUNT");
   if (!user.isActive) throw new AppError("Reactivate this account before changing its role", 422, "ACCOUNT_INACTIVE");
@@ -833,7 +834,7 @@ exports.changeUserClinic = asyncHandler(async (req, res) => {
 });
 
 exports.resetUserPassword = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id);
+  const user = await User.findOne({ _id: req.params.id, deletedAt: null });
   if (!user || user.role === "patient") throw new AppError("Staff account not found", 404);
   const before = { mustChangePassword: user.mustChangePassword, sessionVersion: user.sessionVersion };
   const temporaryPassword = randomPassword();
@@ -858,7 +859,7 @@ exports.forceLogout = asyncHandler(async (req, res) => {
 });
 
 exports.setUserActive = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id);
+  const user = await User.findOne({ _id: req.params.id, deletedAt: null });
   if (!user || user.role === "super_admin") throw new AppError("User not found or protected", 404);
   if (user.role === "doctor") throw new AppError("Use the doctor deactivation endpoint to resolve future appointments", 422);
   const before = { isActive: user.isActive, sessionVersion: user.sessionVersion };
@@ -930,7 +931,7 @@ exports.deactivateDoctor = asyncHandler(async (req, res) => {
 });
 
 exports.deactivatePatient = asyncHandler(async (req, res) => {
-  const patient = await User.findOne({ _id: req.params.id, role: "patient" });
+  const patient = await User.findOne({ _id: req.params.id, role: "patient", deletedAt: null });
   if (!patient) throw new AppError("Patient not found", 404);
   if (req.user.role !== "super_admin" && !(await Appointment.exists({ patientId: patient._id, clinicId: ensureClinic(req) }))) {
     throw new AppError("Patient not found in this clinic", 404);

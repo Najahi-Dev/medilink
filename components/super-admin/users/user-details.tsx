@@ -15,6 +15,7 @@ import { Loader } from "@/components/ui/loader";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatCount, formatDateTime, formatLongDate } from "@/lib/format";
+import { DeleteUserButton } from "@/components/super-admin/delete-forever";
 import { ChangeClinicDialog } from "./change-clinic-dialog";
 import { ChangeRoleDialog } from "./change-role-dialog";
 import { RoleBadge, UserStatus } from "./user-badges";
@@ -277,6 +278,7 @@ export function UserDetails({ row, clinics }: { row: UserRow; clinics: ClinicRef
                         onConfirm={() => setActive(true)}
                       />
                     )}
+                    <DeleteUserButton id={row.id} name={row.name} onDeleted={() => setOpen(false)} />
                   </div>
                 )}
               </section>

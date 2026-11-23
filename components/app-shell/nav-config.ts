@@ -18,6 +18,7 @@ import {
   Settings,
   ShieldCheck,
   Stethoscope,
+  Trash2,
   UserCog,
   UserRound,
   Users,
@@ -93,6 +94,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/super-admin/reports", label: "Reports", icon: BarChart3, group: "Insights", phase: "SA-7" },
     { href: "/super-admin/audit-logs", label: "Audit logs", icon: FileClock, group: "Insights", phase: "SA-5" },
     { href: "/super-admin/settings", label: "System settings", icon: Settings, group: "System", phase: "SA-8" },
+    { href: "/super-admin/delete-records", label: "Delete records", icon: Trash2, group: "System", phase: "SA-9" },
     { href: "/super-admin/profile", label: "Profile & security", icon: ShieldCheck, group: "Account", phase: "SA-1" },
   ],
 };

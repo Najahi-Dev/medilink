@@ -10,30 +10,14 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { avatarUrl } from "@/lib/avatar";
+import { PhotoCropper } from "./photo-cropper";
 
-// Profile photo (every role). The picture never leaves the device at full size: the browser crops it
-// to the centre square and shrinks it to 256 px before upload, so it's quick on a slow connection
-// and small enough to keep in the database. The server checks the type and size again.
+// Profile photo (every role). Choosing a photo opens the cropper (photo-cropper.tsx), where the
+// person positions and zooms it; only the cropped 256 px square is uploaded, so it's quick on a slow
+// connection and small enough to keep in the database. The server checks the type and size again.
 
-const SIZE = 256;
 const MAX_SOURCE_BYTES = 15 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp";
-
-/** Centre-crop to a square and resize to SIZE px; WebP where supported, else JPEG. */
-async function toSquareDataUrl(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("no canvas");
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, SIZE, SIZE);
-  bitmap.close();
-  const webp = canvas.toDataURL("image/webp", 0.85);
-  return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", 0.85);
-}
 
 export function AvatarUpload({ initials, version }: { initials: string; version: string | null }) {
   const router = useRouter();
@@ -41,29 +25,31 @@ export function AvatarUpload({ initials, version }: { initials: string; version:
   const [preview, setPreview] = useState<string | null>(avatarUrl(version));
   const [pending, setPending] = useState<"upload" | "remove" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
 
-  async function choose(file: File | undefined) {
+  function choose(file: File | undefined) {
+    if (input.current) input.current.value = ""; // choosing the same file again still opens the cropper
     if (!file) return;
     setError(null);
     if (!ACCEPT.split(",").includes(file.type)) return setError("Choose a JPG, PNG or WebP photo.");
     if (file.size > MAX_SOURCE_BYTES) return setError("That photo is over 15 MB. Choose a smaller one.");
+    setCropFile(file);
+  }
+
+  /** Called by the cropper with the cropped square. */
+  async function upload(image: string) {
     setPending("upload");
     try {
-      let image: string;
-      try {
-        image = await toSquareDataUrl(file);
-      } catch {
-        throw new Error("We couldn't read that photo. Try a JPG or PNG.");
-      }
       await apiFetch("/api/v1/auth/avatar", { method: "PUT", json: { image } });
       setPreview(image);
+      setCropFile(null);
       toast.success("Profile photo updated");
       router.refresh(); // the top bar picks up the new photo
     } catch (err) {
+      setCropFile(null);
       setError(err instanceof ApiError || err instanceof Error ? err.message : "We couldn't save your photo. Please try again.");
     } finally {
       setPending(null);
-      if (input.current) input.current.value = "";
     }
   }
 
@@ -88,7 +74,7 @@ export function AvatarUpload({ initials, version }: { initials: string; version:
         <UserAvatar src={preview} initials={initials} size="lg" className="border-2 border-border" />
         <div className="min-w-0 flex-1 space-y-3">
           <p className="max-w-[45ch] text-sm text-muted-foreground">
-            A clear photo of your face helps colleagues and patients recognise you. JPG, PNG or WebP; we crop it to a square.
+            A clear photo of your face helps colleagues and patients recognise you. JPG, PNG or WebP; you can crop and zoom it before saving.
           </p>
           <div className="flex flex-wrap gap-2">
             {/* A real file input inside a label: keyboard and screen readers work without extra code. */}
@@ -120,6 +106,7 @@ export function AvatarUpload({ initials, version }: { initials: string; version:
           </div>
         </div>
       </div>
+      <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onSave={upload} />
       <div aria-live="polite">
         {error && (
           <p id="avatar-error" className="flex items-start gap-2 rounded-lg bg-status-canc-bg px-3 py-2 text-sm text-status-canc-fg">
