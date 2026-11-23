@@ -17,7 +17,8 @@ const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
 const pagination = require("../utils/pagination");
 const { writeAudit, snapshot } = require("../services/auditService");
-const { sendEmail } = require("../services/emailService");
+const { sendTemplate } = require("../services/emailService");
+const { temporaryPasswordEmail } = require("../services/emailTemplates");
 const { cancelAppointment, rescheduleAppointment } = require("../services/bookingService");
 
 const publicUser = (user) => {
@@ -76,7 +77,7 @@ exports.listStaff = list(ClinicStaff, { clinicField: "clinicId", extraFilter: (r
 
 exports.listPatients = asyncHandler(async (req, res) => {
   const { page, limit, skip, sort } = pagination(req.query);
-  const filter = { role: "patient" };
+  const filter = { role: "patient", deletedAt: null };
   if (req.user.role !== "super_admin") filter._id = { $in: await findPatientIdsForClinic(ensureClinic(req)) };
   if (req.query.isActive === "true") filter.isActive = true;
   if (req.query.isActive === "false") filter.isActive = false;
@@ -118,6 +119,7 @@ exports.searchPatients = asyncHandler(async (req, res) => {
   const ownIds = req.user.role === "super_admin" ? null : await findPatientIdsForClinic(clinicId);
   const ownFilter = {
     role: "patient",
+    deletedAt: null,
     ...(ownIds ? { _id: { $in: ownIds } } : {}),
     $or: ["name", "email", "mobile", "nic", "patientId"].map((field) => ({ [field]: { $regex: escaped, $options: "i" } })),
   };
@@ -133,7 +135,7 @@ exports.searchPatients = asyncHandler(async (req, res) => {
     // Elsewhere in MediLink (e.g. registered online, never visited here): exact contact matches,
     // plus name matches from 3 letters. Returned masked; the desk confirms identity before booking.
     exact.length || term.length >= 3
-      ? User.find({ role: "patient", $or: [...exact, ...(term.length >= 3 ? [{ name: { $regex: escaped, $options: "i" } }] : [])] }).select(fields).sort({ name: 1 }).limit(10).lean()
+      ? User.find({ role: "patient", deletedAt: null, $or: [...exact, ...(term.length >= 3 ? [{ name: { $regex: escaped, $options: "i" } }] : [])] }).select(fields).sort({ name: 1 }).limit(10).lean()
       : [],
   ]);
 
@@ -444,7 +446,8 @@ exports.updateStaff = asyncHandler(async (req, res) => {
 const createStaffAccount = async (req, { role, clinicId, doctorDetails }) => {
   if (req.user.role !== "super_admin") ensureClinic(req);
   if (!clinicId) throw new AppError("clinicId is required", 422);
-  if (!(await Clinic.exists({ _id: clinicId, isActive: true }))) throw new AppError("Active clinic not found", 404);
+  const clinic = await Clinic.findOne({ _id: clinicId, isActive: true }).select("name").lean();
+  if (!clinic) throw new AppError("Active clinic not found", 404);
   if (await User.exists({ email: req.body.email })) {
     throw new AppError("An account with this email already exists", 409, "EMAIL_IN_USE");
   }
@@ -474,7 +477,7 @@ const createStaffAccount = async (req, { role, clinicId, doctorDetails }) => {
     // is useless: roll it back (below) and say why, instead of a bare 500.
     if (user.email) {
       try {
-        await sendEmail(user.email, "Your MediLink staff account", `Temporary password: ${password}. Change it at first sign-in.`);
+        await sendTemplate(user.email, temporaryPasswordEmail({ kind: "welcome", name: user.name, email: user.email, role, clinicName: clinic.name, password }));
       } catch (mailError) {
         console.error("Staff invite email failed:", mailError.message);
         throw new AppError(
@@ -531,7 +534,7 @@ exports.createClinicAdmin = asyncHandler(async (req, res) => {
  */
 exports.listClinicAdmins = asyncHandler(async (req, res) => {
   const { page, limit, skip } = pagination(req.query);
-  const filter = { role: "clinic_admin" };
+  const filter = { role: "clinic_admin", deletedAt: null };
   if (req.query.status === "active") filter.isActive = true;
   if (req.query.status === "inactive") filter.isActive = false;
   if (req.query.clinicId) {
@@ -596,7 +599,8 @@ async function clinicsFor(users) {
  */
 exports.listUsers = asyncHandler(async (req, res) => {
   const { page, limit, skip } = pagination(req.query);
-  const filter = {};
+  // Deleted (anonymised) accounts are gone from every list; their history still shows "Deleted user".
+  const filter = { deletedAt: null };
   if (USER_ROLES.includes(req.query.role)) filter.role = req.query.role;
   if (req.query.status === "active" || req.query.isActive === "true") filter.isActive = true;
   if (req.query.status === "inactive" || req.query.isActive === "false") filter.isActive = false;
@@ -749,7 +753,7 @@ exports.changeRole = asyncHandler(async (req, res) => {
   await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
   await writeAudit(req, { action: "user.role.changed", entity: "User", entityId: user._id, before, after: publicUser(user), flagged: true });
   if (temporaryPassword && user.email) {
-    await sendEmail(user.email, "MediLink role changed", `Your temporary password is ${temporaryPassword}. Change it at first sign-in.`);
+    await sendTemplate(user.email, temporaryPasswordEmail({ kind: "role", name: user.name, email: user.email, role: user.role, password: temporaryPassword }));
   }
   return response(res, 200, "Role updated and sessions revoked", { user: publicUser(user), email: user.email, ...(temporaryPassword ? devOnly(temporaryPassword) : {}) });
 });
@@ -839,7 +843,7 @@ exports.resetUserPassword = asyncHandler(async (req, res) => {
   await user.save();
   await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
   await writeAudit(req, { action: "user.password.reset", entity: "User", entityId: user._id, before, after: { mustChangePassword: true, sessionVersion: user.sessionVersion }, flagged: true });
-  if (user.email) await sendEmail(user.email, "MediLink password reset", `Temporary password: ${temporaryPassword}. Change it at first sign-in.`);
+  if (user.email) await sendTemplate(user.email, temporaryPasswordEmail({ kind: "reset", name: user.name, email: user.email, role: user.role, password: temporaryPassword }));
   return response(res, 200, "Temporary password sent to the user", { email: user.email, ...devOnly(temporaryPassword) });
 });
 

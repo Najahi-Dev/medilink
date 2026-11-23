@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import { cn } from "cn";
+import { UserAvatar } from "@/components/account/user-avatar";
 import { useSignOut } from "./sign-out-button";
 
 // User menu in the top bar (A6): Profile and Sign out. Base UI Menu gives keyboard support,
@@ -18,12 +19,15 @@ export function UserMenu({
   name,
   subtitle,
   initials,
+  avatarSrc = null,
   profileHref,
   signInPath,
 }: {
   name: string;
   subtitle: string;
   initials: string;
+  /** Profile photo URL (lib/avatar.ts), or null to show the initials. */
+  avatarSrc?: string | null;
   profileHref: string;
   signInPath: string;
 }) {
@@ -41,9 +45,7 @@ export function UserMenu({
           <span className="block truncate text-sm font-semibold">{name}</span>
           <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>
         </span>
-        <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-primary">
-          {initials}
-        </span>
+        <UserAvatar src={avatarSrc} initials={initials} />
         <ChevronDown className="hidden size-4 shrink-0 text-muted-foreground sm:block" aria-hidden />
       </Menu.Trigger>
       <Menu.Portal>

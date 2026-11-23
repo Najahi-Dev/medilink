@@ -12,6 +12,7 @@ const response = require("../utils/response");
 const AppError = require("../utils/AppError");
 
 const router = express.Router();
+const deletion = require("../controllers/deletionController");
 const secured = [authenticate, requirePasswordChanged];
 const clinicStaff = [authenticate, requirePasswordChanged, authorize("clinic_admin", "receptionist"), clinicScope];
 const clinicAdmin = [authenticate, requirePasswordChanged, authorize("clinic_admin"), clinicScope];
@@ -174,5 +175,23 @@ router.patch("/users/:id/active", admin, permit("users.manage"), param("id").isM
 const permissions = require("../controllers/permissionController");
 router.get("/roles/permissions", admin, permit("users.manage"), permissions.getMatrix);
 router.patch("/roles/permissions", admin, permit("users.manage"), permissions.validators.update, validate, permissions.updateMatrix);
+
+// Super admin: permanent deletion (controllers/deletionController.js). Every DELETE needs
+// { confirm: "DELETE" }; each one is audited. Audit logs themselves can't be deleted.
+const del = deletion.validators;
+router.get("/admin-data/users/:id/delete-impact", admin, del.id, validate, deletion.userImpact);
+router.delete("/admin-data/users/:id", admin, del.id, del.confirm, validate, deletion.deleteUser);
+router.get("/admin-data/clinics/:id/delete-impact", admin, del.id, validate, deletion.clinicImpact);
+router.delete("/admin-data/clinics/:id", admin, del.id, del.confirm, validate, deletion.deleteClinic);
+router.get("/admin-data/appointments", admin, query("q").isString().isLength({ max: 40 }), validate, deletion.findAppointment);
+router.delete("/admin-data/appointments/:id", admin, del.id, del.confirm, validate, deletion.deleteAppointment);
+router.delete("/admin-data/appointments/:appointmentId/record", admin, del.appointmentId, del.confirm, validate, deletion.deleteRecord);
+router.get("/admin-data/tickets", admin, query("q").optional().isString().isLength({ max: 60 }), validate, deletion.listTickets);
+router.delete("/admin-data/tickets/:id", admin, del.id, del.confirm, validate, deletion.deleteTicket);
+router.get("/admin-data/conversations", admin, deletion.listConversations);
+router.delete("/admin-data/conversations/:id", admin, del.id, del.confirm, validate, deletion.deleteConversation);
+router.get("/admin-data/unused", admin, deletion.listUnused);
+router.delete("/admin-data/services/:id", admin, del.id, del.confirm, validate, deletion.deleteService);
+router.delete("/admin-data/specializations/:id", admin, del.id, del.confirm, validate, deletion.deleteSpecialization);
 
 module.exports = router;

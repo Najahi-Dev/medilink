@@ -70,6 +70,12 @@ const userSchema = new Schema(
       inApp: { type: Boolean, default: true },
     },
     lastLoginAt: Date,
+    // When the profile photo last changed (null: none). The photo itself lives in Avatar; this is
+    // its cache-busting version in /auth/me.
+    avatarUpdatedAt: Date,
+    // Set when a super admin deletes the account: personal details are wiped (anonymised) and it
+    // can never sign in again; the document stays so past visits and payments keep their owner.
+    deletedAt: { type: Date, index: true },
   },
   timestamps,
 );
@@ -382,6 +388,18 @@ const rolePermissionSchema = new Schema(
   { timestamps: true },
 );
 
+// Profile photos, one per user, kept out of User so user queries stay small. The browser crops and
+// resizes to 256 px before upload, so each is a few tens of KB (max 300 KB, checked on upload).
+const avatarSchema = new Schema(
+  {
+    userId: { ...ref("User", true), unique: true },
+    data: { type: Buffer, required: true },
+    contentType: { type: String, enum: ["image/jpeg", "image/png", "image/webp"], required: true },
+    size: { type: Number, required: true },
+  },
+  { timestamps: true },
+);
+
 const definitions = {
   User: userSchema,
   Specialization: specializationSchema,
@@ -403,6 +421,7 @@ const definitions = {
   Setting: settingSchema,
   LoginSession: loginSessionSchema,
   RolePermission: rolePermissionSchema,
+  Avatar: avatarSchema,
 };
 
 module.exports = Object.fromEntries(

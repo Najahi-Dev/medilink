@@ -23,6 +23,7 @@ export type BackendUser = {
   isProfileComplete?: boolean;
   /** Clinic staff only: the clinic they work at now. */
   clinic?: { id: string; name: string; code: string; isActive: boolean } | null;
+  avatarVersion?: string | null;
 };
 
 const base = { httpOnly: true, secure: isProd, sameSite: "lax" as const };

@@ -9,7 +9,8 @@ const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
 const { writeAudit } = require("../services/auditService");
-const { sendEmail } = require("../services/emailService");
+const { sendTemplate } = require("../services/emailService");
+const { temporaryPasswordEmail } = require("../services/emailTemplates");
 const { createStaffAccount, devOnly, publicUser, randomPassword } = require("./masterController");
 
 const ACTIVE_BOOKING = ["pending", "confirmed", "arrived", "in_progress"];
@@ -283,7 +284,7 @@ exports.resetPassword = asyncHandler(async (req, res) => {
   user.sessionVersion += 1;
   await user.save();
   await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
-  if (user.email) await sendEmail(user.email, "MediLink password reset", `Temporary password: ${temporaryPassword}. Change it at first sign-in.`);
+  if (user.email) await sendTemplate(user.email, temporaryPasswordEmail({ kind: "reset", name: user.name, email: user.email, role: user.role, password: temporaryPassword }));
   await writeAudit(req, { action: "user.password.reset", entity: "User", entityId: user._id, clinicId: req.clinicId, after: { mustChangePassword: true }, flagged: true });
   return response(res, 200, "Temporary password sent by email", { email: user.email, ...devOnly(temporaryPassword) });
 });

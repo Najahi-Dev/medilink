@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { CircleAlert, IdCard, MonitorSmartphone, Phone } from "lucide-react";
+import { Camera, CircleAlert, IdCard, MonitorSmartphone, Phone } from "lucide-react";
+import { AvatarUpload } from "@/components/account/avatar-upload";
+import { initialsOf } from "@/lib/avatar";
 import { SessionsList, type SessionRow } from "@/components/account/sessions-list";
 import { CompleteProfileForm, type ClinicOption, type PatientProfile } from "@/components/auth/complete-profile-form";
 import { PageHeader } from "@/components/page-parts";
@@ -33,7 +35,7 @@ function Panel({ id, icon: Icon, title, children }: { id: string; icon: typeof I
 }
 
 export default async function PatientProfilePage() {
-  await requireRole("patient");
+  const user = await requireRole("patient");
   const [profile, clinics, sessions] = await Promise.all([
     apiGet<PatientProfile>("auth/patients/profile"),
     apiGet<{ items: { _id: string; name: string }[] }>("clinics?isActive=true&limit=100"),
@@ -84,6 +86,10 @@ export default async function PatientProfilePage() {
             </div>
             <p className="mt-3 text-sm text-muted-foreground">You sign in with this number and a code we send you. Show it at the clinic desk.</p>
           </section>
+
+          <Panel id="photo" icon={Camera} title="Profile photo">
+            <AvatarUpload initials={initialsOf(user.name)} version={user.avatarVersion ?? null} />
+          </Panel>
 
           <Panel id="contact" icon={Phone} title="Mobile and email">
             <ContactChange mobile={p.mobile ?? null} email={p.email ?? null} />
