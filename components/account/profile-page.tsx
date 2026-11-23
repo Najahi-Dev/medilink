@@ -1,4 +1,5 @@
-import { Building2, Camera, CircleAlert, KeyRound, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
+import { BellRing, Building2, Camera, CircleAlert, KeyRound, MonitorSmartphone, ShieldCheck, UserRound } from "lucide-react";
+import { PushToggle } from "@/components/account/push-toggle";
 import { AvatarUpload } from "@/components/account/avatar-upload";
 import { initialsOf } from "@/lib/avatar";
 import { PersonalDetailsForm } from "@/components/account/personal-details-form";
@@ -143,6 +144,10 @@ export async function ProfilePage({ role }: { role: Role }) {
         <div className="min-w-0 space-y-6">
           <Panel id="password" icon={KeyRound} title="Password">
             <ChangePasswordForm forced={false} embedded />
+          </Panel>
+
+          <Panel id="push" icon={BellRing} title="Browser notifications">
+            <PushToggle />
           </Panel>
 
           <Panel id="sessions" icon={MonitorSmartphone} title="Signed-in devices">

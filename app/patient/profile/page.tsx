@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Camera, CircleAlert, IdCard, MonitorSmartphone, Phone } from "lucide-react";
+import { BellRing, Camera, CircleAlert, IdCard, MonitorSmartphone, Phone } from "lucide-react";
+import { PushToggle } from "@/components/account/push-toggle";
 import { AvatarUpload } from "@/components/account/avatar-upload";
 import { initialsOf } from "@/lib/avatar";
 import { SessionsList, type SessionRow } from "@/components/account/sessions-list";
@@ -93,6 +94,10 @@ export default async function PatientProfilePage() {
 
           <Panel id="contact" icon={Phone} title="Mobile and email">
             <ContactChange mobile={p.mobile ?? null} email={p.email ?? null} />
+          </Panel>
+
+          <Panel id="push" icon={BellRing} title="Browser notifications">
+            <PushToggle />
           </Panel>
 
           <Panel id="devices" icon={MonitorSmartphone} title="Signed-in devices">

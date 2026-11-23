@@ -68,6 +68,8 @@ const userSchema = new Schema(
       email: { type: Boolean, default: true },
       sms: { type: Boolean, default: true },
       inApp: { type: Boolean, default: true },
+      // Browser push to the devices this person switched it on for (Profile).
+      push: { type: Boolean, default: true },
     },
     lastLoginAt: Date,
     // When the profile photo last changed (null: none). The photo itself lives in Avatar; this is
@@ -323,7 +325,7 @@ const notificationSchema = new Schema(
     title: { type: String, required: true },
     body: { type: String, required: true },
     data: Schema.Types.Mixed,
-    channels: [{ type: String, enum: ["in_app", "email", "sms"] }],
+    channels: [{ type: String, enum: ["in_app", "email", "sms", "push"] }],
     readAt: Date,
     sentAt: Date,
   },
@@ -400,6 +402,19 @@ const avatarSchema = new Schema(
   { timestamps: true },
 );
 
+// Browser push subscriptions: one per browser/device a person switched notifications on for.
+// The endpoint is the browser vendor's push URL; p256dh and auth are the keys to encrypt for it.
+const pushSubscriptionSchema = new Schema(
+  {
+    userId: { ...ref("User", true), index: true },
+    endpoint: { type: String, required: true, unique: true },
+    keys: { p256dh: { type: String, required: true }, auth: { type: String, required: true } },
+    userAgent: String,
+    lastSuccessAt: Date,
+  },
+  { timestamps: true },
+);
+
 const definitions = {
   User: userSchema,
   Specialization: specializationSchema,
@@ -422,6 +437,7 @@ const definitions = {
   LoginSession: loginSessionSchema,
   RolePermission: rolePermissionSchema,
   Avatar: avatarSchema,
+  PushSubscription: pushSubscriptionSchema,
 };
 
 module.exports = Object.fromEntries(
