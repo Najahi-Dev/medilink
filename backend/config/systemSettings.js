@@ -38,7 +38,6 @@ const TABS = [
     fields: [
       { key: "notifications.emailEnabled", label: "Send appointment emails", type: "bool", default: true },
       { key: "notifications.smsEnabled", label: "Send appointment text messages", type: "bool", default: true },
-      { key: "notifications.emailFrom", label: "Email sender", type: "string", default: "", maxLength: 120, env: "EMAIL_FROM", help: "For example: MediLink <no-reply@example.com>" },
     ],
   },
   {
@@ -66,15 +65,24 @@ const TABS = [
     ],
   },
   {
-    id: "integrations",
-    label: "Integrations",
-    description: "Email (SMTP) and SMS providers. Until they are set up, development only logs messages on the server.",
+    // Keys keep their "integrations." prefix so saved values and .env names carry over unchanged.
+    id: "email",
+    label: "Email",
+    description: "The mail server (SMTP) MediLink sends from: staff passwords, sign-in codes when SMS is off, reminders. Until it is set up, development only logs emails on the server.",
     fields: [
+      { key: "notifications.emailFrom", label: "Email sender", type: "string", default: "", maxLength: 120, env: "EMAIL_FROM", help: "Use a sender your email provider has verified, for example: MediLink <no-reply@yourclinic.lk>" },
       { key: "integrations.smtpHost", label: "SMTP host", type: "string", default: "", maxLength: 200, env: "SMTP_HOST" },
       { key: "integrations.smtpPort", label: "SMTP port", type: "int", min: 1, max: 65535, default: 587, env: "SMTP_PORT" },
       { key: "integrations.smtpSecure", label: "Use TLS from the start (port 465)", type: "bool", default: false, env: "SMTP_SECURE" },
       { key: "integrations.smtpUser", label: "SMTP user name", type: "string", default: "", maxLength: 200, env: "SMTP_USER" },
       { key: "integrations.smtpPass", label: "SMTP password", type: "secret", default: "", env: "SMTP_PASS" },
+    ],
+  },
+  {
+    id: "sms",
+    label: "SMS",
+    description: "The text message provider for sign-in codes, Patient IDs and reminders. Until it is set up, development only logs messages on the server.",
+    fields: [
       { key: "integrations.smsEnabled", label: "Send text messages (SMS)", type: "bool", default: true, env: "SMS_ENABLED", help: "Off: MediLink sends no SMS at all, not even sign-in codes. Patients get their codes and Patient ID by email instead." },
       { key: "integrations.smsProvider", label: "SMS provider", type: "select", options: [{ value: "smslenz", label: "SMSlenz" }, { value: "custom", label: "Custom web address" }], default: "smslenz", env: "SMS_PROVIDER" },
       { key: "integrations.smslenzUserId", label: "SMSlenz user ID", type: "string", default: "", maxLength: 20, inputMode: "numeric", env: "SMSLENZ_USER_ID", help: "From API settings in your SMSlenz account." },

@@ -40,7 +40,11 @@ const getTransport = () => {
   return transport;
 };
 
-const sendEmail = (to, subject, text) =>
-  getTransport().sendMail({ from: settings.get("notifications.emailFrom") || undefined, to, subject, text });
+/** Send an email. `html` is optional; `text` is always sent too, for clients that can't show HTML. */
+const sendEmail = (to, subject, text, html) =>
+  getTransport().sendMail({ from: settings.get("notifications.emailFrom") || undefined, to, subject, text, ...(html ? { html } : {}) });
 
-module.exports = { sendEmail };
+/** Send a template from services/emailTemplates.js ({ subject, text, html }). */
+const sendTemplate = (to, { subject, text, html }) => sendEmail(to, subject, text, html);
+
+module.exports = { sendEmail, sendTemplate };

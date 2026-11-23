@@ -47,9 +47,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        {/* Applies the saved light / dark choice before the first paint (no white flash). */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
+        {/* Applies the saved light / dark choice and sidebar state before the first paint (no flash).
+            suppressHydrationWarning: these scripts are fixed strings, so a mismatch here can only
+            come from a browser extension that rewrites inline scripts (some move the code into a
+            blob: URL). Nothing of ours can differ, so React may accept their version. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} suppressHydrationWarning />
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} suppressHydrationWarning />
       </head>
       <body className="flex min-h-dvh flex-col">
         <Suspense fallback={null}>

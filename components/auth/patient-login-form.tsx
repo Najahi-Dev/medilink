@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { WelcomeScreen } from "@/components/brand/welcome-screen";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +26,7 @@ const RESEND_SECONDS = 60; // matches the backend's OTP_RESEND_COOLDOWN_SECONDS 
 const message = (err: unknown) =>
   err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.";
 
-export function PatientLoginForm() {
-  const router = useRouter();
+export function PatientLoginForm() {
   const next = useSearchParams().get("next") ?? undefined;
 
   const [step, setStep] = useState<"id" | "code">("id");
@@ -94,8 +93,9 @@ export function PatientLoginForm() {
         json: { patientId: patientId.replace(/\D/g, ""), otp: code, rememberMe: remember, next },
       });
       setLeaving(true);
-      router.replace(result.redirectTo);
-      router.refresh();
+      // Full page load so the new session cookies are used and a failure can't leave the
+      // welcome overlay spinning (see staff-login-form.tsx).
+      window.location.replace(result.redirectTo);
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === "OTP_EXHAUSTED"

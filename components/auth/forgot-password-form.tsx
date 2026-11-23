@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
+import { ConfirmPasswordField } from "./confirm-password-field";
 import { FormMessage } from "./form-message";
 import { OtpInput, type OtpInputHandle } from "./otp-input";
 import { PasswordInput } from "./password-input";
@@ -27,6 +28,7 @@ export function ForgotPasswordForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const otpRef = useRef<OtpInputHandle>(null);
   const newRef = useRef<HTMLInputElement>(null);
@@ -54,6 +56,7 @@ export function ForgotPasswordForm() {
   async function reset(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const confirm = String(new FormData(e.currentTarget).get("confirm") ?? "");
+    setSubmitted(true);
     if (code.length !== 6) {
       setError("Enter all 6 digits of the code from the email.");
       otpRef.current?.focus();
@@ -65,7 +68,7 @@ export function ForgotPasswordForm() {
       return;
     }
     if (password !== confirm) {
-      setError("The two passwords don't match.");
+      setError(null); // shown under "Confirm new password"
       confirmRef.current?.focus();
       return;
     }
@@ -110,10 +113,7 @@ export function ForgotPasswordForm() {
           />
           <PasswordRules password={password} id="reset-password-rules" />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirm">Confirm new password</Label>
-          <PasswordInput ref={confirmRef} id="confirm" name="confirm" autoComplete="new-password" />
-        </div>
+        <ConfirmPasswordField ref={confirmRef} password={password} submitted={submitted} />
         <FormMessage id={errorId} error={error} />
         <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {pending && <Loader size="sm" label="Saving" className="text-current" />}

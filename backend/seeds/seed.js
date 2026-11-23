@@ -3,7 +3,8 @@ require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") }
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const connectDB = require("../config/db");
-const { sendEmail } = require("../services/emailService");
+const { sendTemplate } = require("../services/emailService");
+const { temporaryPasswordEmail } = require("../services/emailTemplates");
 const {
   User,
   Clinic,
@@ -28,7 +29,7 @@ const ensureUser = async ({ email, role, name, mobile, password, mustChangePassw
     });
     if (role !== "super_admin") {
       try {
-        await sendEmail(email, "Your MediLink staff account", `Temporary password: ${temporaryPassword}. Change it at first sign-in.`);
+        await sendTemplate(email, temporaryPasswordEmail({ kind: "welcome", name, email, role, password: temporaryPassword }));
       } catch (error) {
         await User.deleteOne({ _id: user._id });
         throw error;

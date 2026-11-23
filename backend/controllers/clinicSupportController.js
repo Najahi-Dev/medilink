@@ -193,8 +193,8 @@ exports.replyTicket = asyncHandler(async (req, res) => {
       type: "support.reply",
       title: "The clinic replied to your request",
       body: `${ticket.subject} (${ticket.reference})`,
-      data: { ticketId: ticket._id },
-    });
+      data: { ticketId: ticket._id, clinicId: ticket.clinicId, url: `/patient/support/${ticket._id}` },
+    }, { sms: false }); // replies go by browser push and email, never SMS
   }
   await writeAudit(req, { action: internal ? "support.ticket.note" : "support.ticket.replied", entity: "SupportTicket", entityId: ticket._id, clinicId: req.clinicId });
   return response(res, 201, internal ? "Note added" : "Reply sent", await presentThread(ticket));
