@@ -277,7 +277,7 @@ Avatar 64 px (`rounded-xl`) with availability dot (+ `sr-only` text) → name + 
 - **Cache Components is on.** Never read `Date.now()`/`new Date()`/`Math.random()` during render of anything that prerenders. For the current time in client UI use `useNow()` (returns `null` on server → render a skeleton). In Server Components use `await io()` from `next/cache` inside `<Suspense>`.
 - Locale formatting uses the fixed `LOCALE` in `lib/format.ts` so server and client output match.
 - Random values (e.g. booking references) are generated in event handlers, not during render.
-- `<html>` has `suppressHydrationWarning` (browser extensions and future theme switching mutate it). Don't add it anywhere else to hide real bugs.
+- `<html>` has `suppressHydrationWarning` (browser extensions and future theme switching mutate it). The only other exception: the fixed-string theme and sidebar scripts in the root `<head>`, which some extensions rewrite (e.g. into a `blob:` src). Don't add it anywhere else to hide real bugs.
 
 ---
 
