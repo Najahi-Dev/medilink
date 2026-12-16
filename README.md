@@ -357,7 +357,7 @@ Both hosts serve HTTPS. The camera QR scanner needs it.
 | **Mohamed Nilshad** | [@mohamedNilshad](https://github.com/mohamedNilshad) | `nilshad` | Doctor area: dashboard, appointments, notifications and profile. |
 | **Mohamed Hamthy** | [@mohamedhamthy](https://github.com/mohamedhamthy) | `hamthy` | Backend APIs and services. |
 | **Suhait** | [@Suhaitsht](https://github.com/Suhaitsht) | `suhait` | Backend foundation: Express API server and MongoDB connection setup. |
-| **Saadik** | [@SaadikSiddeek](https://github.com/SaadikSiddeek) | `saadik` | Team member. |
+| **Saadik** | [@SaadikSiddeek](https://github.com/SaadikSiddeek) | `saadik` | Backend APIs and services. |
 
 Want to contribute? Ask the repository owner for access, then follow the [development workflow](#development-workflow).
 

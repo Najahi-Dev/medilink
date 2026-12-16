@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { ActivityFeed, type DoctorActivity } from "@/components/doctor/dashboard/activity-feed";
+import { DoctorBioCard } from "@/components/doctor/dashboard/doctor-bio-card";
 import { MiniCalendarCard } from "@/components/doctor/dashboard/mini-calendar-card";
 import { TodaySchedule } from "@/components/doctor/dashboard/today-schedule";
 import { WeeklyAppointmentsChart } from "@/components/doctor/dashboard/weekly-appointments-chart";
@@ -39,15 +40,17 @@ const dateKey = (date: Date) =>
 
 export default async function DoctorHome() {
   const user = await requireRole("doctor");
-  const [appointmentsResult, activityResult] = await Promise.all([
+  const [appointmentsResult, activityResult, meResult] = await Promise.all([
     apiGet<{ items: DashboardAppointment[]; pagination: Paginated<DashboardAppointment>["pagination"] }>(
       "appointments/doctor/mine?page=1&limit=100&sortBy=startsAt&sortOrder=asc",
     ),
     apiGet<Paginated<DoctorActivity>>("notifications?unread=true&limit=6&sortBy=createdAt&sortOrder=desc"),
+    apiGet<{ doctor?: { biography: string | null } | null }>("auth/me"),
   ]);
 
   const appointments = appointmentsResult.ok ? appointmentsResult.body.data.items : [];
   const activity = activityResult.ok ? activityResult.body.data.items : [];
+  const initialBio = meResult.ok ? (meResult.body.data.doctor?.biography ?? null) : null;
   const todayKey = dateKey(new Date());
 
   const startOfWeek = new Date();
@@ -108,6 +111,7 @@ export default async function DoctorHome() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-1">
+          <DoctorBioCard initialBio={initialBio} />
           <MiniCalendarCard appointments={appointments} />
           {activity.length ? (
             <ActivityFeed items={activity} />

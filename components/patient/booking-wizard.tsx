@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Building2, CalendarX2, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, MapPin, Moon, Stethoscope, Sun, Sunrise, UserRound, Video } from "lucide-react";
+import { Building2, CalendarX2, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, FileText, MapPin, Moon, Stethoscope, Sun, Sunrise, UserRound, Video } from "lucide-react";
 import { cn } from "cn";
 import { FormMessage } from "@/components/auth/form-message";
 import { Stepper } from "@/components/booking/stepper";
@@ -395,17 +395,73 @@ export function BookingWizard({ doctor, initialDate, initialSlot }: { doctor: Do
                       </div>
                     ))}
                   </dl>
-                  <ul className="max-w-[65ch] list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                    <li>{doctor.policy.cancellationCutoffHours > 0 ? `You can cancel or move this online up to ${doctor.policy.cancellationCutoffHours} hours before. After that, please call the clinic.` : "You can cancel or move this online until it starts."}</li>
-                    {!doctor.policy.autoConfirm && <li>The clinic confirms online bookings. We&apos;ll tell you when it&apos;s confirmed.</li>}
-                    {price > 0 && <li>{doctor.policy.onlinePayments ? "Pay at the clinic, or online after you book." : "Pay at the clinic."}</li>}
-                  </ul>
+                  <section aria-labelledby="bk-cancellation-terms" className="space-y-3 rounded-2xl border bg-surface-subtle p-4 sm:p-5">
+                    <h2 id="bk-cancellation-terms" className="flex items-center gap-2 text-base font-semibold">
+                      <FileText className="size-5 shrink-0 text-brand" aria-hidden />
+                      Cancellation terms
+                    </h2>
+                    <ul className="max-w-[65ch] list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                      <li>
+                        {doctor.policy.cancellationCutoffHours > 0 ? (
+                          <>
+                            <span className="font-medium text-foreground">Free cancellation and rescheduling:</span> You can cancel or move your appointment online at no charge up to{" "}
+                            <span className="font-medium text-foreground tabular">
+                              {doctor.policy.cancellationCutoffHours} {doctor.policy.cancellationCutoffHours === 1 ? "hour" : "hours"}
+                            </span>{" "}
+                            before it starts (until{" "}
+                            <span className="font-medium text-foreground tabular">
+                              {formatDateTimeIn(new Date(new Date(slot.startsAt).getTime() - doctor.policy.cancellationCutoffHours * 3_600_000), tz)}
+                            </span>
+                            ).
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-medium text-foreground">Free cancellation and rescheduling:</span> You can cancel or move your appointment online at any time before it starts.
+                          </>
+                        )}
+                      </li>
+                      {doctor.policy.cancellationCutoffHours > 0 && (
+                        <li>
+                          <span className="font-medium text-foreground">Late cancellations:</span> Within{" "}
+                          <span className="tabular">
+                            {doctor.policy.cancellationCutoffHours} {doctor.policy.cancellationCutoffHours === 1 ? "hour" : "hours"}
+                          </span>{" "}
+                          of your visit, online cancellation closes. Please contact {doctor.clinic.name} directly
+                          {doctor.clinic.phone ? (
+                            <>
+                              {" "}on{" "}
+                              <a href={`tel:${doctor.clinic.phone}`} className="font-medium text-primary underline underline-offset-2 tabular">
+                                {doctor.clinic.phone}
+                              </a>
+                            </>
+                          ) : null}{" "}
+                          if you can no longer attend.
+                        </li>
+                      )}
+                      <li>
+                        <span className="font-medium text-foreground">Missed appointments:</span> Please let the clinic know early if you cannot make it so another patient can take the slot. Unattended bookings without notice are recorded as missed.
+                      </li>
+                      {!doctor.policy.autoConfirm && (
+                        <li>
+                          <span className="font-medium text-foreground">Confirmation:</span> Online bookings are reviewed and confirmed by {doctor.clinic.name}. We&apos;ll notify you once confirmed.
+                        </li>
+                      )}
+                      {price > 0 && (
+                        <li>
+                          <span className="font-medium text-foreground">Payment and refunds:</span>{" "}
+                          {doctor.policy.onlinePayments
+                            ? "You can pay at the clinic or online after booking. Any refund for a pre-paid visit cancelled before the cutoff is handled by the clinic."
+                            : "Consultation fees are paid at the clinic on the day of your visit."}
+                        </li>
+                      )}
+                    </ul>
+                  </section>
                   <div>
                     <label className="flex min-h-12 cursor-pointer items-start gap-3 py-2">
                       <input id="bk-agree" type="checkbox" checked={agree} onChange={(e) => setAgree(e.currentTarget.checked)} aria-invalid={submitted && !agree ? true : undefined} aria-describedby={submitted && !agree ? "bk-agree-error" : undefined} className="mt-0.5 size-5 shrink-0 accent-primary" />
-                      <span>I&apos;ve checked the details and agree to the clinic&apos;s booking and cancellation terms.</span>
+                      <span>I have checked the booking details and agree to the clinic&apos;s cancellation terms.</span>
                     </label>
-                    <FieldError id="bk-agree-error" message={submitted && !agree ? "Please tick the box to confirm." : null} />
+                    <FieldError id="bk-agree-error" message={submitted && !agree ? "Please tick the box to confirm you agree to the cancellation terms." : null} />
                   </div>
                 </>
               )}

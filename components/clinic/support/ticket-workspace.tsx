@@ -1,35 +1,83 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
+import Link from "next/link";
 import { Lock, MessageSquareText, Send } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { FormMessage } from "@/components/auth/form-message";
 import { FieldError } from "@/components/forms/field-error";
 import { SearchableSelect } from "@/components/forms/searchable-select";
+import { PageHeader } from "@/components/page-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
+import { usePoll } from "@/lib/use-poll";
+import { PriorityBadge, TicketStatusBadge } from "./badges";
 import { QuickReplies } from "./quick-replies";
 import { PRIORITY_LABEL, STATUS_LABEL, TYPE_LABEL, type TicketPriority, type TicketStatus, type TicketThread, type TicketType } from "./types";
 
 // One request (C11): the thread (patient on the left, clinic on the right, internal notes marked
 // and never shown to the patient), a composer for a reply or a note, and triage (status, priority,
-// type, assignee). POST /clinic/tickets/:id/messages and PATCH /clinic/tickets/:id.
+// type, assignee). Polls GET /clinic/tickets/:id every 5s via AJAX so new patient replies,
+// staff notes, status changes, and ratings appear automatically without losing unsaved drafts.
 
-export function TicketWorkspace({ initial }: { initial: TicketThread }) {
-  const [ticket, setTicket] = useState(initial);
+const POLL_MS = 5000;
+
+export function TicketWorkspace({ initial, base = "/admin" }: { initial: TicketThread; base?: string }) {
+  const [live, setLive] = useState<{ source: TicketThread; data: TicketThread } | null>(null);
+  const ticket = live?.source === initial ? live.data : initial;
+  const setTicket = useCallback((next: TicketThread) => setLive({ source: initial, data: next }), [initial]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const result = await apiFetch<{ data: TicketThread }>(`/api/v1/clinic/tickets/${initial.id}`);
+      setLive((prev) => {
+        const current = prev?.source === initial ? prev.data : initial;
+        return JSON.stringify(current) === JSON.stringify(result.data) ? prev : { source: initial, data: result.data };
+      });
+    } catch {
+      // Quietly retry on the next poll.
+    }
+  }, [initial]);
+
+  usePoll(refresh, POLL_MS);
+
+  const from = ticket.createdBy;
+
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="min-w-0 space-y-4">
-        <Thread ticket={ticket} />
-        <Composer ticket={ticket} onSaved={setTicket} />
+    <>
+      <PageHeader
+        title={ticket.subject}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <TicketStatusBadge status={ticket.status} />
+            <PriorityBadge priority={ticket.priority} />
+            <span>
+              {TYPE_LABEL[ticket.type]} from{" "}
+              {from?.role === "patient" ? (
+                <Link href={`${base}/patients/${from.id}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                  {from.name}
+                </Link>
+              ) : (
+                (from?.name ?? "someone")
+              )}
+              {from?.patientId && <span className="font-mono text-xs"> ({from.patientId})</span>}
+            </span>
+            {ticket.reference && <span className="font-mono text-xs">{ticket.reference}</span>}
+          </span>
+        }
+      />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-4">
+          <Thread ticket={ticket} />
+          <Composer ticket={ticket} onSaved={setTicket} />
+        </div>
+        <Triage ticket={ticket} onSaved={setTicket} />
       </div>
-      <Triage ticket={ticket} onSaved={setTicket} />
-    </div>
+    </>
   );
 }
 
@@ -40,7 +88,7 @@ function Thread({ ticket }: { ticket: TicketThread }) {
         <MessageSquareText className="size-5 text-brand" aria-hidden />
         Conversation
       </h2>
-      <ol className="space-y-4">
+      <ol className="space-y-4" aria-live="polite">
         <li className="max-w-[85%] rounded-2xl rounded-tl-sm bg-surface-subtle px-4 py-3">
           <p className="text-xs font-semibold text-muted-foreground">
             {ticket.createdBy?.name ?? "Requester"} · <span className="tabular">{formatDateTime(ticket.createdAt)}</span>
@@ -81,7 +129,6 @@ function Thread({ ticket }: { ticket: TicketThread }) {
 }
 
 function Composer({ ticket, onSaved }: { ticket: TicketThread; onSaved: (t: TicketThread) => void }) {
-  const router = useRouter();
   const [mode, setMode] = useState<"reply" | "note">("reply");
   const [body, setBody] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -105,7 +152,6 @@ function Composer({ ticket, onSaved }: { ticket: TicketThread; onSaved: (t: Tick
       setBody("");
       setSubmitted(false);
       toast.success(mode === "note" ? "Note added" : `Reply sent${toPatient ? " and the patient told" : ""}`);
-      router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.");
     } finally {
@@ -179,14 +225,17 @@ function Composer({ ticket, onSaved }: { ticket: TicketThread; onSaved: (t: Tick
 }
 
 function Triage({ ticket, onSaved }: { ticket: TicketThread; onSaved: (t: TicketThread) => void }) {
-  const router = useRouter();
-  const [status, setStatus] = useState<TicketStatus>(ticket.status);
-  const [priority, setPriority] = useState<TicketPriority>(ticket.priority);
-  const [type, setType] = useState<TicketType>(ticket.type);
-  const [assignee, setAssignee] = useState(ticket.assignedTo?.id ?? "");
+  const [edits, setEdits] = useState<Partial<{ status: TicketStatus; priority: TicketPriority; type: TicketType; assignee: string }>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const dirty = status !== ticket.status || priority !== ticket.priority || type !== ticket.type || assignee !== (ticket.assignedTo?.id ?? "");
+
+  const remoteAssignee = ticket.assignedTo?.id ?? "";
+  const status = edits.status ?? ticket.status;
+  const priority = edits.priority ?? ticket.priority;
+  const type = edits.type ?? ticket.type;
+  const assignee = edits.assignee ?? remoteAssignee;
+
+  const dirty = status !== ticket.status || priority !== ticket.priority || type !== ticket.type || assignee !== remoteAssignee;
 
   const save = async () => {
     setPending(true);
@@ -196,9 +245,10 @@ function Triage({ ticket, onSaved }: { ticket: TicketThread; onSaved: (t: Ticket
         method: "PATCH",
         json: { status, priority, type, assignedTo: assignee || null },
       });
-      onSaved({ ...result.data, assignees: ticket.assignees });
+      const updated = { ...result.data, assignees: ticket.assignees };
+      setEdits({});
+      onSaved(updated);
       toast.success("Request updated");
-      router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "We couldn't reach MediLink. Check your connection and try again.");
     } finally {
@@ -232,15 +282,15 @@ function Triage({ ticket, onSaved }: { ticket: TicketThread; onSaved: (t: Ticket
       <h2 id="triage" className="text-lg font-semibold tracking-[-0.01em]">
         Handling
       </h2>
-      {select("ticket-status", "Status", status, (v) => setStatus(v as TicketStatus), Object.entries(STATUS_LABEL))}
-      {select("ticket-priority", "Priority", priority, (v) => setPriority(v as TicketPriority), Object.entries(PRIORITY_LABEL))}
-      {select("ticket-type", "Type", type, (v) => setType(v as TicketType), Object.entries(TYPE_LABEL))}
+      {select("ticket-status", "Status", status, (v) => setEdits((e) => ({ ...e, status: v as TicketStatus })), Object.entries(STATUS_LABEL))}
+      {select("ticket-priority", "Priority", priority, (v) => setEdits((e) => ({ ...e, priority: v as TicketPriority })), Object.entries(PRIORITY_LABEL))}
+      {select("ticket-type", "Type", type, (v) => setEdits((e) => ({ ...e, type: v as TicketType })), Object.entries(TYPE_LABEL))}
       <SearchableSelect
         id="ticket-assignee"
         label="Assigned to"
         options={ticket.assignees.map((a) => ({ value: a.id, label: `${a.name} (${a.role === "clinic_admin" ? "clinic admin" : "reception"})` }))}
         value={assignee}
-        onChange={setAssignee}
+        onChange={(v) => setEdits((e) => ({ ...e, assignee: v }))}
         allLabel="Nobody yet"
         searchPlaceholder="Search staff…"
         emptyText="No staff member matches"
