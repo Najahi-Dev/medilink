@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { CalendarClock, CalendarOff, CalendarPlus, CalendarX2, CheckCheck, CircleAlert, Clock, Stethoscope, UserCheck, UserX, Users } from "lucide-react";
+import { Banknote, CalendarClock, CalendarOff, CalendarPlus, CalendarX2, CheckCheck, CircleAlert, Clock, Stethoscope, UserCheck, UserX, Users } from "lucide-react";
 import { cn } from "cn";
 import { VisitStatusBadge } from "@/components/appointments/visit-status-badge";
 import { AppointmentDetails } from "@/components/clinic/appointments/appointment-details";
+import { PaymentBadge } from "@/components/clinic/appointments/payment-badge";
 import { SOURCE_LABEL } from "@/components/clinic/appointments/types";
 import { EmptyState, PageHeader, StatTile } from "@/components/page-parts";
 import { StatusBadge } from "@/components/status-badge";
@@ -10,11 +11,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/session";
 import { apiGet } from "@/lib/backend/api";
-import { formatClockTime, formatCount, formatDayKeyLong } from "@/lib/format";
+import { formatClockTime, formatCount, formatDayKeyLong, formatMoneyIn } from "@/lib/format";
 import { formatDateTimeIn, formatTimeIn } from "@/lib/format-zoned";
 import { param, type SearchParams } from "@/lib/url-state";
 import { ScanLookup } from "@/components/scan/scan-lookup";
 import { AutoRefresh, CheckInButton, DaySwitcher } from "./board-controls";
+import { QuickPaymentButton } from "./quick-payment-button";
 import type { Board, BoardAppointment, BoardDoctor } from "./types";
 
 // Reception day board (RC-1): one clinic-local day, each doctor's sessions, time off and
@@ -93,13 +95,67 @@ export async function DayBoard({ searchParams }: { searchParams: Promise<SearchP
       )}
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label="Day totals">
-        <li><StatTile label="Booked" value={formatCount(c.booked)} icon={CalendarClock} /></li>
+        <li><StatTile label="Booked" value={formatCount(c.booked)} icon={CalendarClock} hint={b.unpaid?.length ? `${formatCount(b.unpaid.length)} awaiting payment` : undefined} /></li>
         <li><StatTile label="Still to come" value={formatCount(c.waiting)} icon={Clock} /></li>
         <li><StatTile label="Waiting room" value={formatCount(c.arrived)} icon={UserCheck} hint="Checked in" /></li>
         <li><StatTile label="With the doctor" value={formatCount(c.withDoctor)} icon={Stethoscope} /></li>
         <li><StatTile label="Completed" value={formatCount(c.completed)} icon={CheckCheck} /></li>
         <li><StatTile label="No-shows" value={formatCount(c.noShow)} icon={UserX} hint={c.cancelled ? `${formatCount(c.cancelled)} cancelled` : undefined} /></li>
       </ul>
+
+      {b.unpaid && b.unpaid.length > 0 && (
+        <section aria-labelledby="unpaid-queue" className="min-w-0 overflow-hidden rounded-2xl border-2 border-status-pend-border bg-card">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-status-pend-bg/40 px-4 py-3 sm:px-5">
+            <div className="min-w-0">
+              <h2 id="unpaid-queue" className="flex items-center gap-2 text-base font-semibold text-status-pend-fg">
+                <Banknote className="size-5 shrink-0" aria-hidden />
+                Awaiting payment ({formatCount(b.unpaid.length)})
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Unpaid bookings appear at reception first and stay hidden from doctors until payment is confirmed.
+              </p>
+            </div>
+            <Link href="/reception/appointments?payment=unpaid" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              All unpaid bookings
+            </Link>
+          </header>
+          <ol className="divide-y">
+            {b.unpaid.map((a) => {
+              const name = a.patient?.name ?? "Unknown patient";
+              const price = a.service?.price ?? a.payment?.amount ?? 0;
+              return (
+                <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+                  <span className="w-[4.75rem] shrink-0 font-semibold whitespace-nowrap tabular">{formatTimeIn(a.startsAt, b.timezone)}</span>
+                  <span className="min-w-0 flex-1 basis-48">
+                    <span className="block font-medium break-words">{name}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {a.patient?.patientId && <span className="font-mono text-xs">{a.patient.patientId} · </span>}
+                      {a.doctorName ? `${a.doctorName} · ` : ""}
+                      {a.service?.name ?? "Consultation"}
+                      {price > 0 && <span className="font-medium text-foreground tabular"> · {formatMoneyIn(price, "LKR")}</span>}
+                    </span>
+                    <span className="mt-1 flex flex-wrap gap-1.5">
+                      <VisitStatusBadge status={a.status} />
+                      {a.payment && <PaymentBadge payment={a.payment} />}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {price > 0 && (
+                      <QuickPaymentButton
+                        appointmentId={a.id}
+                        patientName={name}
+                        serviceName={a.service?.name ?? "Consultation"}
+                        amount={price}
+                      />
+                    )}
+                    <AppointmentDetails row={{ id: a.id, startsAt: a.startsAt, patient: a.patient }} timezone={b.timezone} today={b.today} desk />
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
 
       {working.length || b.unassigned.length ? (
         <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
@@ -168,6 +224,7 @@ function DoctorColumn({ doctor, board, isToday }: { doctor: BoardDoctor; board: 
 function BoardRow({ a, board, isToday }: { a: BoardAppointment; board: Board; isToday: boolean }) {
   const done = ["cancelled", "no_show"].includes(a.status);
   const name = a.patient?.name ?? "Unknown patient";
+  const price = a.service?.price ?? a.payment?.amount ?? 0;
   return (
     <li className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3", done && "bg-surface-subtle")}>
       <span className={cn("w-[4.75rem] shrink-0 font-semibold whitespace-nowrap tabular", done && "text-muted-foreground line-through")}>{formatTimeIn(a.startsAt, board.timezone)}</span>
@@ -181,10 +238,20 @@ function BoardRow({ a, board, isToday }: { a: BoardAppointment; board: Board; is
         <span className="mt-1 flex flex-wrap gap-1.5">
           <VisitStatusBadge status={a.status} />
           {a.consultationType === "online" && <StatusBadge status="video">Video</StatusBadge>}
+          {a.payment && price > 0 && <PaymentBadge payment={a.payment} />}
         </span>
       </span>
-      <span className="flex shrink-0 items-center gap-1">
-        {isToday && ["pending", "confirmed"].includes(a.status) && <CheckInButton id={a.id} name={name} />}
+      <span className="flex shrink-0 flex-wrap items-center gap-1">
+        {!done && a.requiresPayment && price > 0 ? (
+          <QuickPaymentButton
+            appointmentId={a.id}
+            patientName={name}
+            serviceName={a.service?.name ?? "Consultation"}
+            amount={price}
+          />
+        ) : (
+          isToday && ["pending", "confirmed"].includes(a.status) && <CheckInButton id={a.id} name={name} />
+        )}
         <AppointmentDetails row={{ id: a.id, startsAt: a.startsAt, patient: a.patient }} timezone={board.timezone} today={board.today} desk />
       </span>
     </li>

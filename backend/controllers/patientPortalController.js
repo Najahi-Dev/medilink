@@ -69,9 +69,12 @@ const populateAppointment = (q) => q
   .populate("clinicId", "name address city phone timezone location")
   .populate("serviceId", "name price durationMinutes");
 
-/** Online payment is offered only when switched on and PayHere is fully set up (S8). */
-const onlinePaymentsReady = () => Boolean(settings.get("payments.onlineEnabled") && settings.get("payments.payhereMerchantId") && settings.get("payments.payhereMerchantSecret")
-  && settings.get("payments.payhereReturnUrl") && settings.get("payments.payhereCancelUrl") && settings.get("payments.payhereNotifyUrl"));
+/** Online payment is offered when switched on and PayHere credentials are set (S8). */
+const onlinePaymentsReady = () => Boolean(
+  settings.get("payments.onlineEnabled")
+  && settings.get("payments.payhereMerchantId")
+  && settings.get("payments.payhereMerchantSecret"),
+);
 
 const paidMap = async (appointmentIds) => new Set((await Payment.distinct("appointmentId", { appointmentId: { $in: appointmentIds }, status: "paid" })).map(String));
 
@@ -111,6 +114,7 @@ exports.home = asyncHandler(async (req, res) => {
     recent: recent.map((a) => appointmentRow(a, { reviewed: reviewed.has(String(a._id)) })),
     notifications: unreadNotifications.map((n) => ({ id: n._id, title: n.title, body: n.body, data: n.data ?? {}, createdAt: n.createdAt })),
     counts: { unreadMessages, openRequests, unreadNotifications: await Notification.countDocuments({ userId: me._id, readAt: null }) },
+    onlinePayments: onlinePaymentsReady(),
   });
 });
 
@@ -514,7 +518,8 @@ exports.tickets = asyncHandler(async (req, res) => {
 exports.payment = asyncHandler(async (req, res) => {
   const p = await Payment.findOne({ reference: req.params.reference, patientId: req.user._id }).lean();
   if (!p) throw new AppError("Payment not found", 404);
-  return response(res, 200, "Payment", { id: p._id, appointmentId: p.appointmentId, amount: p.amount, currency: p.currency, status: p.status, paidAt: p.paidAt ?? null });
+  const sandboxDev = process.env.NODE_ENV !== "production" && settings.get("payments.payhereMode") !== "live";
+  return response(res, 200, "Payment", { id: p._id, reference: p.reference, appointmentId: p.appointmentId, amount: p.amount, currency: p.currency, status: p.status, paidAt: p.paidAt ?? null, sandboxDev });
 });
 
 

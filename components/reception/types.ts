@@ -1,4 +1,5 @@
 import type { VisitStatus } from "@/components/appointments/visit-status-badge";
+import type { AppointmentPayment } from "@/components/clinic/appointments/types";
 
 // Reception desk (RC) data, as the /clinic/board, /clinic/booking-options and /clinic/slots/next
 // endpoints return it.
@@ -12,8 +13,11 @@ export type BoardAppointment = {
   bookingSource: "online" | "reception" | "phone" | "walk_in";
   checkedInAt: string | null;
   patient: { id: string; name: string; patientId: string | null } | null;
-  service: { name: string } | null;
+  service: { name: string; price?: number } | null;
   doctorId: string;
+  doctorName?: string;
+  payment?: AppointmentPayment;
+  requiresPayment?: boolean;
 };
 
 export type BoardDoctor = {
@@ -30,6 +34,7 @@ export type Board = {
   timezone: string;
   clinic: { closed: boolean; closureReason: string | null; hours: { open: string; close: string } | null };
   counts: { booked: number; waiting: number; arrived: number; withDoctor: number; completed: number; noShow: number; cancelled: number };
+  unpaid?: BoardAppointment[];
   doctors: BoardDoctor[];
   unassigned: BoardAppointment[];
 };

@@ -35,6 +35,7 @@ export type Home = {
   recent: PatientAppointment[];
   notifications: { id: string; title: string; body: string; data: Record<string, string>; createdAt: string }[];
   counts: { unreadMessages: number; openRequests: number; unreadNotifications: number };
+  onlinePayments?: boolean;
 };
 
 export type Slot = { id: string; startsAt: string; endsAt: string };

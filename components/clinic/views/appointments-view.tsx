@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CalendarDays, CalendarX2, CircleAlert, SearchX } from "lucide-react";
+import { Banknote, CalendarDays, CalendarX2, CircleAlert, SearchX } from "lucide-react";
 import { cn } from "cn";
 import { DataTable, Pagination } from "@/components/admin/data-table";
 import { DateRangeFilter } from "@/components/admin/date-range-filter";
@@ -37,6 +37,7 @@ export async function AppointmentsView({ searchParams, base = "/admin", role = "
   const PATH = `${base}/appointments`;
   const params = await searchParams;
   const cancellations = param(params, "view") === "cancellations";
+  const unpaidOnly = !cancellations && param(params, "payment") === "unpaid";
   const result = await apiGet<AppointmentsResponse>(`clinic/appointments${listQuery({ ...params, limit: "25" }, [...KEYS, "limit"])}`);
   const exportQuery = listQuery(params, KEYS.filter((k) => k !== "page"));
 
@@ -82,7 +83,8 @@ export async function AppointmentsView({ searchParams, base = "/admin", role = "
       />
 
       <nav aria-label="View" className="flex flex-wrap gap-2">
-        {tab("All appointments", !cancellations, PATH, CalendarDays)}
+        {tab("All appointments", !cancellations && !unpaidOnly, PATH, CalendarDays)}
+        {tab("Awaiting payment", unpaidOnly, `${PATH}?payment=unpaid`, Banknote)}
         {tab("Cancellations and no-shows", cancellations, `${PATH}?view=cancellations`, CalendarX2)}
       </nav>
 

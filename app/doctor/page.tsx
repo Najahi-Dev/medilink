@@ -78,7 +78,7 @@ export default async function DoctorHome() {
     <div className="space-y-6">
       <PageHeader
         title={`Good morning, ${user.name}`}
-        description={<span className="tabular">{formatDayKeyLong(todayKey)} · {formatCount(todayActive.length)} patients today</span>}
+        description={<span className="tabular">{formatDayKeyLong(todayKey)} · {formatCount(todayActive.length)} paid patients today</span>}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href="/doctor/availability" className={cn(buttonVariants({ variant: "outline" }))}>

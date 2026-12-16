@@ -2,7 +2,7 @@
 // clinic time: the day board, what can be booked, the next free times for a walk-in, and Patient ID
 // recovery at the desk (identity check, contact change with a code to the new contact, resend ID).
 const { body, param, query } = require("express-validator");
-const { Appointment, Clinic, ClinicStaff, Doctor, DoctorAvailability, Service, TimeSlot, User } = require("../models");
+const { Appointment, Clinic, ClinicStaff, Doctor, DoctorAvailability, Payment, Service, TimeSlot, User } = require("../models");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const response = require("../utils/response");
@@ -50,22 +50,53 @@ exports.board = asyncHandler(async (req, res) => {
     Appointment.find({ clinicId: clinic._id, startsAt: { $gte: start, $lt: end }, status: { $ne: "rescheduled" } })
       .sort({ startsAt: 1 })
       .populate("patientId", "name patientId")
-      .populate("serviceId", "name")
+      .populate("serviceId", "name price")
       .lean(),
   ]);
   const applies = (r) => (!r.effectiveFrom || new Date(date) >= new Date(dayKey(r.effectiveFrom))) && (!r.effectiveTo || new Date(date) <= new Date(r.effectiveTo));
-  const present = (a) => ({
-    id: a._id,
-    startsAt: a.startsAt,
-    endsAt: a.endsAt ?? null,
-    status: a.status,
-    consultationType: a.consultationType,
-    bookingSource: a.bookingSource,
-    checkedInAt: a.checkedInAt ?? null,
-    patient: a.patientId ? { id: a.patientId._id, name: a.patientId.name, patientId: a.patientId.patientId ?? null } : null,
-    service: a.serviceId ? { name: a.serviceId.name } : null,
-    doctorId: a.doctorId,
-  });
+  const doctorNameById = new Map(doctors.map((d) => [String(d._id), d.userId?.name ?? "Doctor"]));
+  const settledPayments = appointments.length
+    ? await Payment.aggregate([
+        { $match: { appointmentId: { $in: appointments.map((a) => a._id) }, status: { $in: ["paid", "refunded"] } } },
+        { $sort: { updatedAt: -1, createdAt: -1 } },
+        { $group: { _id: "$appointmentId", status: { $first: "$status" }, amount: { $first: "$amount" }, currency: { $first: "$currency" }, method: { $first: "$method" }, paidAt: { $first: "$paidAt" } } },
+      ])
+    : [];
+  const paymentByAppointment = new Map(
+    settledPayments.map((r) => [String(r._id), { status: r.status, amount: r.amount, currency: r.currency, method: r.method, paidAt: r.paidAt ?? null }]),
+  );
+  const present = (a) => {
+    const price = Number(a.serviceId?.price ?? 0);
+    const settled = paymentByAppointment.get(String(a._id));
+    const payment = settled ?? (price > 0
+      ? { status: "unpaid", amount: price, currency: "LKR", method: null, paidAt: null }
+      : { status: "paid", amount: 0, currency: "LKR", method: null, paidAt: null });
+    return {
+      id: a._id,
+      startsAt: a.startsAt,
+      endsAt: a.endsAt ?? null,
+      status: a.status,
+      consultationType: a.consultationType,
+      bookingSource: a.bookingSource,
+      checkedInAt: a.checkedInAt ?? null,
+      patient: a.patientId ? { id: a.patientId._id, name: a.patientId.name, patientId: a.patientId.patientId ?? null } : null,
+      service: a.serviceId ? { name: a.serviceId.name, price } : null,
+      doctorId: a.doctorId,
+      doctorName: doctorNameById.get(String(a.doctorId)) ?? "Doctor",
+      payment,
+      requiresPayment: price > 0 && payment.status === "unpaid",
+    };
+  };
+  const ACTIVE_STATUSES = ["pending", "confirmed", "arrived", "in_progress"];
+  const receptionOrder = (a, b) => {
+    const rank = (x) => {
+      if (!ACTIVE_STATUSES.includes(x.status)) return 2;
+      return x.requiresPayment ? 0 : 1;
+    };
+    return rank(a) - rank(b) || new Date(a.startsAt) - new Date(b.startsAt);
+  };
+  const presented = appointments.map(present);
+  const unpaid = presented.filter((a) => ACTIVE_STATUSES.includes(a.status) && a.requiresPayment);
   const count = (statuses) => appointments.filter((a) => statuses.includes(a.status)).length;
   const columns = doctors
     .map((d) => ({
@@ -73,9 +104,13 @@ exports.board = asyncHandler(async (req, res) => {
       name: d.userId?.name ?? "Doctor",
       sessions: rules.filter((r) => String(r.doctorId) === String(d._id) && applies(r)).map((r) => ({ startTime: r.startTime, endTime: r.endTime })),
       timeOff: timeOff.filter((t) => String(t.doctorId) === String(d._id)).map((t) => ({ type: t.type, startAt: t.startAt, endAt: t.endAt, reason: t.reason ?? null })),
-      appointments: appointments.filter((a) => String(a.doctorId) === String(d._id)).map(present),
+      appointments: presented.filter((a) => String(a.doctorId) === String(d._id)).sort(receptionOrder),
     }))
-    .sort((a, b) => b.appointments.length - a.appointments.length || a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const aUnpaid = a.appointments.filter((x) => ACTIVE_STATUSES.includes(x.status) && x.requiresPayment).length;
+      const bUnpaid = b.appointments.filter((x) => ACTIVE_STATUSES.includes(x.status) && x.requiresPayment).length;
+      return bUnpaid - aUnpaid || b.appointments.length - a.appointments.length || a.name.localeCompare(b.name);
+    });
 
   return response(res, 200, "Day board", {
     date,
@@ -91,9 +126,10 @@ exports.board = asyncHandler(async (req, res) => {
       noShow: count(["no_show"]),
       cancelled: count(["cancelled"]),
     },
+    unpaid,
     doctors: columns,
     // Bookings whose doctor is no longer active stay visible.
-    unassigned: appointments.filter((a) => !ids.some((id) => String(id) === String(a.doctorId))).map(present),
+    unassigned: presented.filter((a) => !ids.some((id) => String(id) === String(a.doctorId))).sort(receptionOrder),
   });
 });
 

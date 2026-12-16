@@ -1,5 +1,6 @@
 import { decodeJwt } from "jose";
 import { NextResponse, type NextRequest } from "next/server";
+import { requestOrigin } from "@/lib/auth/bff";
 import { ACCESS_TOKEN_SKEW_SEC, COOKIE } from "@/lib/auth/config";
 import { ROLE_HOME, fromBackendRole, roleForPath } from "@/lib/auth/roles";
 import type { Role } from "@/lib/types";
@@ -33,13 +34,14 @@ function readAccess(req: NextRequest) {
 }
 
 export function proxy(req: NextRequest) {
+  const origin = requestOrigin(req);
   const { pathname, search } = req.nextUrl;
   const session = readAccess(req);
   const mustChange = req.cookies.get(COOKIE.mustChangePassword)?.value === "1";
 
   if (pathname === "/change-password") {
     if (session) return NextResponse.next(); // forced (temporary password) or voluntary change
-    const refresh = new URL("/api/auth/refresh", req.url);
+    const refresh = new URL("/api/auth/refresh", origin);
     refresh.searchParams.set("next", "/change-password");
     return NextResponse.redirect(refresh);
   }
@@ -48,31 +50,31 @@ export function proxy(req: NextRequest) {
   // first, then come back here.
   if (pathname.startsWith("/scan/")) {
     if (!session) {
-      const refresh = new URL("/api/auth/refresh", req.url);
+      const refresh = new URL("/api/auth/refresh", origin);
       refresh.searchParams.set("next", pathname);
       return NextResponse.redirect(refresh);
     }
-    if (mustChange) return NextResponse.redirect(new URL("/change-password", req.url));
+    if (mustChange) return NextResponse.redirect(new URL("/change-password", origin));
     const area = SCAN_AREA[session.role];
     const code = pathname.slice("/scan/".length).replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
-    return NextResponse.redirect(new URL(area && code ? `${area}/scan/${code}` : ROLE_HOME[session.role], req.url));
+    return NextResponse.redirect(new URL(area && code ? `${area}/scan/${code}` : ROLE_HOME[session.role], origin));
   }
 
   if (SIGN_IN_PAGES.includes(pathname)) {
     if (!session) return NextResponse.next();
-    return NextResponse.redirect(new URL(mustChange ? "/change-password" : ROLE_HOME[session.role], req.url));
+    return NextResponse.redirect(new URL(mustChange ? "/change-password" : ROLE_HOME[session.role], origin));
   }
 
   const required = roleForPath(pathname);
   if (!required) return NextResponse.next();
 
   if (!session) {
-    const refresh = new URL("/api/auth/refresh", req.url);
+    const refresh = new URL("/api/auth/refresh", origin);
     refresh.searchParams.set("next", pathname + search);
     return NextResponse.redirect(refresh);
   }
-  if (mustChange) return NextResponse.redirect(new URL("/change-password", req.url));
-  if (session.role !== required) return NextResponse.redirect(new URL(ROLE_HOME[session.role], req.url));
+  if (mustChange) return NextResponse.redirect(new URL("/change-password", origin));
+  if (session.role !== required) return NextResponse.redirect(new URL(ROLE_HOME[session.role], origin));
 
   const res = NextResponse.next();
   // Signed-in pages hold health data: keep them out of shared and back/forward caches.

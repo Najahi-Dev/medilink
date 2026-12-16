@@ -8,6 +8,7 @@ const {
   DoctorAvailability,
   Appointment,
   ConsultationRecord,
+  Payment,
 } = require("../models");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
@@ -440,10 +441,33 @@ exports.myAppointments = asyncHandler(async (req, res) => {
   return response(res, 200, "Appointments retrieved", { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
 
+const doctorPaidVisibilityClause = async (doctorId, clinicId) => {
+  const [paidServiceIds, doctorAppointmentIds] = await Promise.all([
+    Service.distinct("_id", { clinicId, price: { $gt: 0 } }),
+    Appointment.distinct("_id", { doctorId, clinicId }),
+  ]);
+  if (!paidServiceIds.length) return null;
+  const paidAppointmentIds = doctorAppointmentIds.length
+    ? await Payment.distinct("appointmentId", { appointmentId: { $in: doctorAppointmentIds }, status: "paid" })
+    : [];
+  return {
+    $or: [
+      { _id: { $in: paidAppointmentIds } },
+      { serviceId: null },
+      { serviceId: { $exists: false } },
+      { serviceId: { $nin: paidServiceIds } },
+    ],
+  };
+};
+
+exports.doctorPaidVisibilityClause = doctorPaidVisibilityClause;
+
 exports.doctorAppointments = asyncHandler(async (req, res) => {
   const doctor = await Doctor.findOne({ userId: req.user._id, isActive: true }).select("_id clinicId");
   if (!doctor) throw new AppError("Doctor profile not found", 403);
   const filter = { doctorId: doctor._id, clinicId: doctor.clinicId };
+  const paidClause = await doctorPaidVisibilityClause(doctor._id, doctor.clinicId);
+  if (paidClause) filter.$and = [paidClause];
   if (req.query.status) filter.status = req.query.status;
   if (req.query.consultationType) filter.consultationType = req.query.consultationType;
   if (req.query.startDate || req.query.endDate) {
@@ -466,7 +490,7 @@ exports.doctorAppointments = asyncHandler(async (req, res) => {
     Appointment.find(filter).sort(sort).skip(skip).limit(limit)
       .populate("patientId", "name patientId mobile email")
       .populate("clinicId", "name address")
-      .populate("serviceId", "name")
+      .populate("serviceId", "name price")
       .lean(),
     Appointment.countDocuments(filter),
   ]);
@@ -486,9 +510,13 @@ exports.doctorAppointmentDetail = asyncHandler(async (req, res) => {
   })
     .populate("patientId", "name patientId mobile email")
     .populate("clinicId", "name address")
-    .populate("serviceId", "name")
+    .populate("serviceId", "name price")
     .lean();
   if (!appointment) throw new AppError("Appointment not found", 404);
+  if (Number(appointment.serviceId?.price) > 0) {
+    const paid = await Payment.exists({ appointmentId: appointment._id, status: "paid" });
+    if (!paid) throw new AppError("This appointment is awaiting payment at reception", 403, "PAYMENT_REQUIRED");
+  }
   const consultation = await ConsultationRecord.findOne({ appointmentId: appointment._id }).lean();
   return response(res, 200, "Doctor appointment retrieved", {
     appointment,
