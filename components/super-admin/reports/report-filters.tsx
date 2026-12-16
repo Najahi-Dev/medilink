@@ -24,6 +24,9 @@ const addDays = (day: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+const diffDays = (start: string, end: string) =>
+  Math.round((new Date(`${end}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime()) / 86_400_000) + 1;
+
 const chip = (on: boolean) =>
   cn(
     "inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium whitespace-nowrap select-none pointer-fine:h-10",
@@ -70,6 +73,29 @@ export function ReportFilters({
   const groupBy = params.get("groupBy") ?? defaultGroup;
   const selected = (params.get("clinicIds") ?? "").split(",").filter(Boolean);
 
+  const onFromChange = (value: string) => {
+    if (!value) return;
+    let endDate = range.endDate;
+    if (value > endDate) {
+      endDate = value;
+    } else if (diffDays(value, endDate) > range.maxDays) {
+      const capped = addDays(value, range.maxDays - 1);
+      endDate = capped < today ? capped : today;
+    }
+    update({ startDate: value, endDate });
+  };
+
+  const onToChange = (value: string) => {
+    if (!value) return;
+    let startDate = range.startDate;
+    if (value < startDate) {
+      startDate = value;
+    } else if (diffDays(startDate, value) > range.maxDays) {
+      startDate = addDays(value, -(range.maxDays - 1));
+    }
+    update({ startDate, endDate: value });
+  };
+
   return (
     <div className={cn("space-y-4 rounded-2xl border bg-card p-4 sm:p-6", pending && "opacity-80")} aria-busy={pending || undefined}>
       <fieldset className="space-y-2">
@@ -100,8 +126,8 @@ export function ReportFilters({
                 id="report-from"
                 className="tabular"
                 defaultValue={range.startDate}
-                max={range.endDate}
-                onValueChange={(value) => value && update({ startDate: value })}
+                max={today}
+                onValueChange={onFromChange}
               />
             </div>
             <div className="min-w-0 space-y-1.5">
@@ -111,9 +137,8 @@ export function ReportFilters({
                 id="report-to"
                 className="tabular"
                 defaultValue={range.endDate}
-                min={range.startDate}
                 max={today}
-                onValueChange={(value) => value && update({ endDate: value })}
+                onValueChange={onToChange}
               />
             </div>
           </div>

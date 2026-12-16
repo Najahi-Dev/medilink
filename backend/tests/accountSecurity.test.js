@@ -90,3 +90,22 @@ test("sessions list gives ids, and a user can sign out one of their own sessions
   assert.equal(blocked.error?.statusCode, 404);
   assert.equal((await models.LoginSession.findById(foreignSession._id)).revokedAt, undefined);
 });
+
+test("doctor can update and clear their own biography via updateOwnProfile and read it via me", async () => {
+  const clinic = await models.Clinic.create({ name: "Central Clinic", code: "CEN" });
+  const user = await models.User.create({ role: "doctor", name: "Dr. Nimal", email: "nimal@example.test" });
+  await models.Doctor.create({ userId: user._id, clinicId: clinic._id, biography: "Initial bio" });
+
+  const updated = await invoke(auth.updateOwnProfile, req({ user, body: { biography: "Cardiologist with 12 years of experience." } }));
+  assert.equal(updated.error, undefined);
+  assert.equal(updated.res.body.data.doctor.biography, "Cardiologist with 12 years of experience.");
+
+  const me1 = await invoke(auth.me, req({ user }));
+  assert.equal(me1.res.body.data.doctor.biography, "Cardiologist with 12 years of experience.");
+
+  const cleared = await invoke(auth.updateOwnProfile, req({ user, body: { biography: "" } }));
+  assert.equal(cleared.error, undefined);
+
+  const me2 = await invoke(auth.me, req({ user }));
+  assert.equal(me2.res.body.data.doctor.biography, null);
+});

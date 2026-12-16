@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Building2, CalendarX2, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, MapPin, Moon, Stethoscope, Sun, Sunrise, UserRound, Video } from "lucide-react";
+import { Banknote, Building2, CalendarX2, Check, ChevronLeft, ChevronRight, CircleCheck, Clock, CreditCard, FileText, MapPin, Moon, Stethoscope, Sun, Sunrise, UserRound, Video } from "lucide-react";
 import { cn } from "cn";
 import { FormMessage } from "@/components/auth/form-message";
 import { Stepper } from "@/components/booking/stepper";
@@ -18,7 +18,7 @@ import { formatCount, formatDayKeyLong, formatMoneyIn } from "@/lib/format";
 import { formatDateTimeIn, formatTimeIn } from "@/lib/format-zoned";
 import { AddToCalendar } from "./add-to-calendar";
 import { AppointmentQr } from "./appointment-qr";
-import { PayNowButton } from "./pay-now";
+import { PayNowButton, paymentErrorMessage, submitPayhereCheckout } from "./pay-now";
 import { directionsUrl, type DoctorProfile, type Slot } from "./types";
 
 // Book with a doctor (PT-3, P7, P8): exactly 3 steps (Time, Details, Review & confirm), then the
@@ -28,6 +28,7 @@ import { directionsUrl, type DoctorProfile, type Slot } from "./types";
 
 type Step = 1 | 2 | 3;
 type Type = "in_person" | "online";
+type PayMethod = "payhere" | "clinic";
 const TITLES: Record<Step, string> = { 1: "Choose a time", 2: "Your visit", 3: "Review and confirm" };
 const REASONS = ["Check-up", "Follow-up", "New symptoms", "Prescription refill", "Test results"];
 const PERIODS = [
@@ -60,9 +61,11 @@ export function BookingWizard({ doctor, initialDate, initialSlot }: { doctor: Do
   const [held, setHeld] = useState<string | null>(null);
   const [reasonChip, setReasonChip] = useState("");
   const [reason, setReason] = useState("");
+  const [payMethod, setPayMethod] = useState<PayMethod>(doctor.policy.onlinePayments ? "payhere" : "clinic");
   const [agree, setAgree] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [booked, setBooked] = useState<Booked | null>(null);
   const [reload, setReload] = useState(0);
@@ -136,14 +139,29 @@ export function BookingWizard({ doctor, initialDate, initialSlot }: { doctor: Do
     if (!slot) return go(1);
     setPending(true);
     setError(null);
+    setCheckoutError(null);
     const fullReason = [reasonChip, reason.trim()].filter(Boolean).join(": ");
+    const payOnlineNow = price > 0 && doctor.policy.onlinePayments && payMethod === "payhere";
     try {
       const r = await apiFetch<{ data: { _id: string; bookingReference?: string; status: string } }>("/api/v1/appointments", {
         method: "POST",
         json: { slotId: slot.id, ...(serviceId && { serviceId }), consultationType: type, ...(fullReason && { reason: fullReason.slice(0, 1000) }) },
       });
+      const created: Booked = {
+        id: r.data._id,
+        reference: r.data.bookingReference ? r.data.bookingReference.slice(0, 8).toUpperCase() : null,
+        status: r.data.status,
+      };
+      if (payOnlineNow) {
+        try {
+          await submitPayhereCheckout(r.data._id);
+          return;
+        } catch (payErr) {
+          setCheckoutError(paymentErrorMessage(payErr));
+        }
+      }
       moved.current = true;
-      setBooked({ id: r.data._id, reference: r.data.bookingReference ? r.data.bookingReference.slice(0, 8).toUpperCase() : null, status: r.data.status });
+      setBooked(created);
     } catch (err) {
       if (err instanceof ApiError && err.code === "SLOT_TAKEN") {
         setSlot(null);
@@ -157,10 +175,11 @@ export function BookingWizard({ doctor, initialDate, initialSlot }: { doctor: Do
     }
   };
 
+  const payOnlineSelected = price > 0 && doctor.policy.onlinePayments && payMethod === "payhere";
   const action: Record<Step, { label: string; onClick: () => void }> = {
     1: { label: "Continue", onClick: holdAndContinue },
     2: { label: "Review booking", onClick: () => go(3) },
-    3: { label: "Confirm appointment", onClick: confirm },
+    3: { label: payOnlineSelected ? "Confirm and pay online" : "Confirm appointment", onClick: confirm },
   };
 
   if (booked && slot) {
@@ -172,6 +191,7 @@ export function BookingWizard({ doctor, initialDate, initialSlot }: { doctor: Do
         service={service?.name ?? null}
         price={price}
         type={type}
+        checkoutError={checkoutError}
         headingRef={heading}
       />
     );
@@ -395,17 +415,139 @@ export function BookingWizard({ doctor, initialDate, initialSlot }: { doctor: Do
                       </div>
                     ))}
                   </dl>
-                  <ul className="max-w-[65ch] list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                    <li>{doctor.policy.cancellationCutoffHours > 0 ? `You can cancel or move this online up to ${doctor.policy.cancellationCutoffHours} hours before. After that, please call the clinic.` : "You can cancel or move this online until it starts."}</li>
-                    {!doctor.policy.autoConfirm && <li>The clinic confirms online bookings. We&apos;ll tell you when it&apos;s confirmed.</li>}
-                    {price > 0 && <li>{doctor.policy.onlinePayments ? "Pay at the clinic, or online after you book." : "Pay at the clinic."}</li>}
-                  </ul>
+                  {price > 0 && (
+                    <fieldset className="space-y-3">
+                      <legend className="text-base font-semibold">
+                        Payment method · <span className="tabular">{formatMoneyIn(price, "LKR")}</span>
+                      </legend>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <label
+                          className={cn(
+                            "flex min-h-16 items-start gap-3 rounded-xl border p-3.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+                            !doctor.policy.onlinePayments
+                              ? "cursor-not-allowed border-border bg-surface-subtle opacity-70"
+                              : payMethod === "payhere"
+                                ? "cursor-pointer border-2 border-primary bg-brand-soft"
+                                : "cursor-pointer border-border-strong bg-card hover:bg-accent",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="bk-pay-method"
+                            value="payhere"
+                            className="mt-1 size-5 shrink-0 accent-primary"
+                            disabled={!doctor.policy.onlinePayments}
+                            checked={doctor.policy.onlinePayments && payMethod === "payhere"}
+                            onChange={() => setPayMethod("payhere")}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              <CreditCard className="size-4 shrink-0 text-brand" aria-hidden />
+                              Pay online (PayHere)
+                            </span>
+                            <span className="mt-0.5 block text-sm text-muted-foreground">
+                              {doctor.policy.onlinePayments
+                                ? "Pay securely now via PayHere. Paid bookings go straight to your doctor."
+                                : "Online payments are not enabled yet. Please pay at the clinic."}
+                            </span>
+                          </span>
+                        </label>
+                        <label
+                          className={cn(
+                            "flex min-h-16 cursor-pointer items-start gap-3 rounded-xl border p-3.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+                            !doctor.policy.onlinePayments || payMethod === "clinic"
+                              ? "border-2 border-primary bg-brand-soft"
+                              : "border-border-strong bg-card hover:bg-accent",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="bk-pay-method"
+                            value="clinic"
+                            className="mt-1 size-5 shrink-0 accent-primary"
+                            checked={!doctor.policy.onlinePayments || payMethod === "clinic"}
+                            onChange={() => setPayMethod("clinic")}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              <Banknote className="size-4 shrink-0 text-brand" aria-hidden />
+                              Pay at the clinic
+                            </span>
+                            <span className="mt-0.5 block text-sm text-muted-foreground">
+                              Pay cash or card at reception before your visit. Reception confirms payment before you see the doctor.
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+                    </fieldset>
+                  )}
+                  <section aria-labelledby="bk-cancellation-terms" className="space-y-3 rounded-2xl border bg-surface-subtle p-4 sm:p-5">
+                    <h2 id="bk-cancellation-terms" className="flex items-center gap-2 text-base font-semibold">
+                      <FileText className="size-5 shrink-0 text-brand" aria-hidden />
+                      Cancellation terms
+                    </h2>
+                    <ul className="max-w-[65ch] list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+                      <li>
+                        {doctor.policy.cancellationCutoffHours > 0 ? (
+                          <>
+                            <span className="font-medium text-foreground">Free cancellation and rescheduling:</span> You can cancel or move your appointment online at no charge up to{" "}
+                            <span className="font-medium text-foreground tabular">
+                              {doctor.policy.cancellationCutoffHours} {doctor.policy.cancellationCutoffHours === 1 ? "hour" : "hours"}
+                            </span>{" "}
+                            before it starts (until{" "}
+                            <span className="font-medium text-foreground tabular">
+                              {formatDateTimeIn(new Date(new Date(slot.startsAt).getTime() - doctor.policy.cancellationCutoffHours * 3_600_000), tz)}
+                            </span>
+                            ).
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-medium text-foreground">Free cancellation and rescheduling:</span> You can cancel or move your appointment online at any time before it starts.
+                          </>
+                        )}
+                      </li>
+                      {doctor.policy.cancellationCutoffHours > 0 && (
+                        <li>
+                          <span className="font-medium text-foreground">Late cancellations:</span> Within{" "}
+                          <span className="tabular">
+                            {doctor.policy.cancellationCutoffHours} {doctor.policy.cancellationCutoffHours === 1 ? "hour" : "hours"}
+                          </span>{" "}
+                          of your visit, online cancellation closes. Please contact {doctor.clinic.name} directly
+                          {doctor.clinic.phone ? (
+                            <>
+                              {" "}on{" "}
+                              <a href={`tel:${doctor.clinic.phone}`} className="font-medium text-primary underline underline-offset-2 tabular">
+                                {doctor.clinic.phone}
+                              </a>
+                            </>
+                          ) : null}{" "}
+                          if you can no longer attend.
+                        </li>
+                      )}
+                      <li>
+                        <span className="font-medium text-foreground">Missed appointments:</span> Please let the clinic know early if you cannot make it so another patient can take the slot. Unattended bookings without notice are recorded as missed.
+                      </li>
+                      {!doctor.policy.autoConfirm && (
+                        <li>
+                          <span className="font-medium text-foreground">Confirmation:</span> Online bookings are reviewed and confirmed by {doctor.clinic.name}. We&apos;ll notify you once confirmed.
+                        </li>
+                      )}
+                      {price > 0 && (
+                        <li>
+                          <span className="font-medium text-foreground">Payment and refunds:</span>{" "}
+                          {doctor.policy.onlinePayments
+                            ? "You can pay at the clinic or online after booking. Any refund for a pre-paid visit cancelled before the cutoff is handled by the clinic."
+                            : "Consultation fees are paid at the clinic on the day of your visit."}
+                        </li>
+                      )}
+                    </ul>
+                  </section>
                   <div>
                     <label className="flex min-h-12 cursor-pointer items-start gap-3 py-2">
                       <input id="bk-agree" type="checkbox" checked={agree} onChange={(e) => setAgree(e.currentTarget.checked)} aria-invalid={submitted && !agree ? true : undefined} aria-describedby={submitted && !agree ? "bk-agree-error" : undefined} className="mt-0.5 size-5 shrink-0 accent-primary" />
-                      <span>I&apos;ve checked the details and agree to the clinic&apos;s booking and cancellation terms.</span>
+                      <span>I have checked the booking details and agree to the clinic&apos;s cancellation terms.</span>
                     </label>
-                    <FieldError id="bk-agree-error" message={submitted && !agree ? "Please tick the box to confirm." : null} />
+                    <FieldError id="bk-agree-error" message={submitted && !agree ? "Please tick the box to confirm you agree to the cancellation terms." : null} />
                   </div>
                 </>
               )}
@@ -546,7 +688,7 @@ function Summary({ doctor, slot, service, price, type, held, action, pending }: 
   );
 }
 
-function Success({ booked, doctor, slot, service, price, type, headingRef }: { booked: Booked; doctor: DoctorProfile; slot: Slot; service: string | null; price: number; type: Type; headingRef: React.Ref<HTMLHeadingElement> }) {
+function Success({ booked, doctor, slot, service, price, type, checkoutError, headingRef }: { booked: Booked; doctor: DoctorProfile; slot: Slot; service: string | null; price: number; type: Type; checkoutError: string | null; headingRef: React.Ref<HTMLHeadingElement> }) {
   const tz = doctor.clinic.timezone;
   const pending = booked.status === "pending";
   return (
@@ -578,11 +720,23 @@ function Success({ booked, doctor, slot, service, price, type, headingRef }: { b
         ))}
       </dl>
       <AppointmentQr appointmentId={booked.id} reference={booked.reference} />
-      {price > 0 && doctor.policy.onlinePayments && (
-        <div className="rounded-2xl border bg-card p-4">
-          <p className="font-medium">Pay now or at the clinic</p>
-          <p className="mt-1 text-sm text-muted-foreground">Paying online is optional. You can also pay at the clinic on the day.</p>
-          <PayNowButton appointmentId={booked.id} amount={price} className="mt-3 w-full sm:w-auto" />
+      {price > 0 && (
+        <div className="space-y-2 rounded-2xl border border-dashed border-status-pend-border bg-status-pend-bg/40 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold">Payment due · <span className="tabular">{formatMoneyIn(price, "LKR")}</span></p>
+            <StatusBadge status="pending">Unpaid</StatusBadge>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {doctor.policy.onlinePayments
+              ? "Pay online with PayHere so your visit appears straight on your doctor's list, or pay at reception when you arrive."
+              : "Please check in and pay at reception before seeing your doctor."}
+          </p>
+          {checkoutError && (
+            <p role="alert" className="text-sm text-status-canc-fg">
+              {checkoutError}
+            </p>
+          )}
+          {doctor.policy.onlinePayments && <PayNowButton appointmentId={booked.id} amount={price} className="mt-1 w-full sm:w-auto" />}
         </div>
       )}
       <div className="grid gap-2 sm:grid-cols-2">

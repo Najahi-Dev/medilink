@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { TimeSlot, Appointment, User, Doctor, Clinic, Service } = require("../models");
+const { TimeSlot, Appointment, User, Doctor, Clinic, ClinicStaff, Service } = require("../models");
 const AppError = require("../utils/AppError");
 const { notifyUser } = require("./notificationService");
 const clinicSettings = require("./clinicSettingsService");
@@ -113,15 +113,37 @@ const bookAppointment = async ({
   } finally {
     await session.endSession();
   }
-  const patient = await User.findById(patientId);
-  const doctor = await Doctor.findById(appointment.doctorId).populate("userId");
-  if (doctor?.userId) {
+  const [patient, doctor, service] = await Promise.all([
+    User.findById(patientId),
+    Doctor.findById(appointment.doctorId).populate("userId"),
+    appointment.serviceId ? Service.findById(appointment.serviceId).select("price").lean() : null,
+  ]);
+  const requiresPayment = Number(service?.price) > 0;
+  // Paid-service bookings stay with reception until payment is confirmed; doctors are notified once paid.
+  if (!requiresPayment && doctor?.userId) {
     await notifyUser(doctor.userId, {
       type: "appointment.booked",
       title: initialStatus === "pending" ? "New appointment request" : "New booking",
       body: `${patient?.name ?? "A patient"} booked ${await clinicSettings.appointmentMessage(appointment._id, "template.booked")}`,
       data: { appointmentId: appointment._id },
     });
+  } else if (requiresPayment) {
+    const [desk, bookedText] = await Promise.all([
+      ClinicStaff.find({ clinicId: appointment.clinicId, role: "receptionist", isActive: true }).populate("userId").lean(),
+      clinicSettings.appointmentMessage(appointment._id, "template.booked"),
+    ]);
+    await Promise.all(
+      desk
+        .filter((m) => m.userId && m.userId.isActive !== false && String(m.userId._id) !== String(bookedBy))
+        .map((m) =>
+          notifyUser(m.userId, {
+            type: "appointment.payment_pending",
+            title: "Unpaid booking awaiting payment",
+            body: `${patient?.name ?? "A patient"} booked ${bookedText} Payment due at desk or online.`,
+            data: { appointmentId: appointment._id },
+          }, { external: false }),
+        ),
+    );
   }
   await notifyUser(patient, {
     type: "appointment.booked",

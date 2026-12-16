@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CircleAlert, CircleCheck, Clock } from "lucide-react";
 import { cn } from "cn";
+import { SandboxConfirmButton } from "@/components/patient/sandbox-confirm";
 import { AutoRefresh } from "@/components/reception/board-controls";
 import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/session";
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Payment - MediLink" };
 // Reads the session (and API data) on every request, so it may block; the role loading.tsx shows meanwhile.
 export const instant = false;
 
-type Payment = { id: string; appointmentId: string; amount: number; currency: string; status: "pending" | "paid" | "failed" | "refunded" };
+type Payment = { id: string; reference?: string; appointmentId: string; amount: number; currency: string; status: "pending" | "paid" | "failed" | "refunded"; sandboxDev?: boolean };
 
 export default async function PaymentReturnPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireRole("patient");
@@ -37,7 +38,7 @@ export default async function PaymentReturnPage({ searchParams }: { searchParams
         <p className="mt-1 text-muted-foreground">
           {state === "paid" && p ? (
             <>
-              Thank you. <span className="tabular">{formatMoneyIn(p.amount, p.currency)}</span> is paid for your appointment.
+              Thank you. <span className="tabular">{formatMoneyIn(p.amount, p.currency)}</span> is paid and your appointment is confirmed with your doctor.
             </>
           ) : state === "pending" ? (
             "PayHere is telling us the result. This page updates by itself in a few seconds."
@@ -48,6 +49,7 @@ export default async function PaymentReturnPage({ searchParams }: { searchParams
           )}
         </p>
       </div>
+      {state === "pending" && p?.sandboxDev && ref && <SandboxConfirmButton reference={ref} />}
       <div className="grid gap-2 sm:grid-cols-2">
         {p && (
           <Link href={`/patient/appointments/${p.appointmentId}`} className={cn(buttonVariants({ size: "lg" }), "w-full")}>

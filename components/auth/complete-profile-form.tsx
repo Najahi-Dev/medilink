@@ -55,6 +55,59 @@ const SECTION_TITLE = "text-base font-semibold";
 const TEXTAREA =
   "min-h-28 w-full rounded-lg border border-input bg-card px-3.5 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30";
 
+const normalizePhone = (value?: string) => (value?.trim() ? normaliseMobile(value) : "");
+
+const buildSnapshot = (v: {
+  name: string;
+  dob: DateParts;
+  gender: string;
+  address: string;
+  city: string;
+  altMobile: string;
+  emergencyName: string;
+  emergencyPhone: string;
+  clinicId: string;
+  language: string;
+  visitType: string;
+  timeOfDay: string;
+  notify: NotifyChannel;
+  notes: string;
+}) =>
+  JSON.stringify({
+    name: v.name.trim(),
+    dob: `${v.dob.year.trim()}-${v.dob.month.trim()}-${v.dob.day.trim()}`,
+    gender: v.gender,
+    address: v.address.trim(),
+    city: v.city.trim(),
+    altMobile: normalizePhone(v.altMobile),
+    emergencyName: v.emergencyName.trim(),
+    emergencyPhone: normalizePhone(v.emergencyPhone),
+    clinicId: v.clinicId,
+    language: v.language,
+    visitType: v.visitType,
+    timeOfDay: v.timeOfDay,
+    notify: v.notify,
+    notes: v.notes.trim(),
+  });
+
+const snapshotFromProfile = (profile: PatientProfile) =>
+  buildSnapshot({
+    name: profile.name ?? "",
+    dob: fromIsoDate(profile.dateOfBirth),
+    gender: (profile.gender as Gender) ?? "",
+    address: profile.address ?? "",
+    city: profile.city ?? "",
+    altMobile: profile.alternativeMobile ?? "",
+    emergencyName: profile.emergencyContact?.name ?? "",
+    emergencyPhone: profile.emergencyContact?.phone ?? "",
+    clinicId: profile.preferences?.clinicId ?? "",
+    language: (profile.preferences?.language as Language) ?? "",
+    visitType: (profile.preferences?.consultationType as VisitType) ?? "",
+    timeOfDay: (profile.preferences?.timeOfDay as TimeOfDay) ?? "",
+    notify: channelOf(profile.notificationPreferences),
+    notes: profile.medicalNotes ?? "",
+  });
+
 /** `welcome`: first sign-in (P3), saves and goes home, can be skipped. `edit`: the profile page (P16), stays put. */
 export function CompleteProfileForm({ profile, clinics, mode = "welcome" }: { profile: PatientProfile; clinics: ClinicOption[]; mode?: "welcome" | "edit" }) {
   const router = useRouter();
@@ -72,9 +125,31 @@ export function CompleteProfileForm({ profile, clinics, mode = "welcome" }: { pr
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay | "">((profile.preferences?.timeOfDay as TimeOfDay) ?? "");
   const [notify, setNotify] = useState<NotifyChannel>(channelOf(profile.notificationPreferences));
   const [notes, setNotes] = useState(profile.medicalNotes ?? "");
+  const profileSnapshot = snapshotFromProfile(profile);
+  const [savedOverride, setSavedOverride] = useState<{ base: string; value: string } | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  const savedSnapshot = savedOverride?.base === profileSnapshot ? savedOverride.value : profileSnapshot;
+
+  const currentSnapshot = buildSnapshot({
+    name,
+    dob,
+    gender,
+    address,
+    city,
+    altMobile,
+    emergencyName,
+    emergencyPhone,
+    clinicId,
+    language,
+    visitType,
+    timeOfDay,
+    notify,
+    notes,
+  });
+  const hasChanges = currentSnapshot !== savedSnapshot;
 
   const errors = submitted
     ? {
@@ -111,6 +186,8 @@ export function CompleteProfileForm({ profile, clinics, mode = "welcome" }: { pr
         },
       });
       if (mode === "edit") {
+        setSavedOverride({ base: profileSnapshot, value: currentSnapshot });
+        setSubmitted(false);
         toast.success("Profile saved");
         setPending(false);
         router.refresh();
@@ -243,7 +320,7 @@ export function CompleteProfileForm({ profile, clinics, mode = "welcome" }: { pr
             Skip for now
           </Link>
         )}
-        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending}>
+        <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={pending || (mode === "edit" && !hasChanges)}>
           {pending && <Loader size="sm" label="Saving" className="text-current" />}
           {pending ? "Saving…" : mode === "edit" ? "Save changes" : "Save and continue"}
         </Button>

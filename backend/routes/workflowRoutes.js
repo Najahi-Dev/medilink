@@ -24,6 +24,7 @@ router.post("/payments/gateway/callback", workflow.validators.gatewayCallback, v
 // PayHere: start checkout for the patient's own appointment, and PayHere's signed server-to-server notify.
 router.post("/payments/payhere/checkout", [...protectedRoute, authorize("patient")], permit("payments.record"), body("appointmentId").isMongoId(), validate, workflow.payhereCheckout);
 router.post("/payments/payhere/notify", workflow.payhereNotify);
+router.post("/payments/payhere/sandbox-confirm", [...protectedRoute, authorize("patient")], permit("payments.record"), body("reference").isString().isLength({ min: 1, max: 64 }), validate, workflow.payhereConfirmSandbox);
 
 const ticketAccess = [...protectedRoute, authorize("patient", "doctor", "receptionist", "clinic_admin", "super_admin"), scopedClinicRoles];
 router.post("/support/tickets", ticketAccess, workflow.validators.ticket, validate, workflow.createTicket);

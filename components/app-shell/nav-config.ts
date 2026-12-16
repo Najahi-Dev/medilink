@@ -66,7 +66,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { href: "/reception/patients", label: "Patients", icon: Users, group: "Front desk", phase: "RC-2" },
     { href: "/reception/chat", label: "Chat", icon: MessagesSquare, group: "Communication", phase: "RC-6" },
     { href: "/reception/requests", label: "Complaints & inquiries", icon: ClipboardList, group: "Communication", phase: "RC-6" },
-    { href: "/reception/reports", label: "Daily report", icon: BarChart3, group: "Insights", phase: "RC-7" },
+    { href: "/reception/reports", label: "Reports", icon: BarChart3, group: "Insights", phase: "RC-7" },
     { href: "/reception/notifications", label: "Notifications", icon: Bell, group: "Account", phase: "RC-0" },
     { href: "/reception/profile", label: "Profile", icon: UserRound, group: "Account", phase: "RC-0" },
   ],

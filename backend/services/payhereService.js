@@ -20,13 +20,18 @@ const config = () => {
     throw new AppError("Online payments are not configured", 503, "PAYMENTS_NOT_CONFIGURED");
   }
   const live = settings.get("payments.payhereMode") === "live";
+  const frontendUrl = ((process.env.FRONTEND_URL || "").split(",").map((s) => s.trim()).find(Boolean) || "http://localhost:3000").replace(/\/+$/, "");
+  const backendPort = process.env.PORT || 5000;
+  const fallbackNotify = !live && process.env.NODE_ENV !== "production"
+    ? `http://localhost:${backendPort}/api/v1/payments/payhere/notify`
+    : "";
   return {
     merchantId,
     merchantSecret,
     checkoutUrl: live ? "https://www.payhere.lk/pay/checkout" : "https://sandbox.payhere.lk/pay/checkout",
-    returnUrl: settings.get("payments.payhereReturnUrl"),
-    cancelUrl: settings.get("payments.payhereCancelUrl"),
-    notifyUrl: settings.get("payments.payhereNotifyUrl"),
+    returnUrl: settings.get("payments.payhereReturnUrl") || `${frontendUrl}/patient/payments/return`,
+    cancelUrl: settings.get("payments.payhereCancelUrl") || `${frontendUrl}/patient/payments/cancelled`,
+    notifyUrl: settings.get("payments.payhereNotifyUrl") || fallbackNotify,
     defaultCity: settings.get("payments.payhereDefaultCity") || "Colombo",
   };
 };

@@ -106,7 +106,7 @@ export function NewRequestForm({ clinics }: { clinics: ClinicOption[] }) {
   );
 }
 
-export function RequestReply({ id }: { id: string }) {
+export function RequestReply({ id, onUpdated }: { id: string; onUpdated?: () => void }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -123,7 +123,8 @@ export function RequestReply({ id }: { id: string }) {
       setBody("");
       setSubmitted(false);
       toast.success("Reply sent");
-      router.refresh();
+      if (onUpdated) onUpdated();
+      else router.refresh();
     } catch (err) {
       setError(fail(err));
     } finally {
@@ -144,7 +145,7 @@ export function RequestReply({ id }: { id: string }) {
   );
 }
 
-export function RateAnswer({ id }: { id: string }) {
+export function RateAnswer({ id, onUpdated }: { id: string; onUpdated?: () => void }) {
   const router = useRouter();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
@@ -160,7 +161,8 @@ export function RateAnswer({ id }: { id: string }) {
     try {
       await apiFetch(`/api/v1/support/tickets/${id}/feedback`, { method: "POST", json: { rating, ...(comment.trim() && { comment: comment.trim() }) } });
       toast.success("Thanks for your feedback");
-      router.refresh();
+      if (onUpdated) onUpdated();
+      else router.refresh();
     } catch (err) {
       setError(fail(err));
     } finally {

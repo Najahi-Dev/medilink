@@ -26,6 +26,15 @@ export type DoctorProfile = {
   biography: string | null;
 };
 
+const normalizeLanguages = (value: string) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join(", ");
+
+const normalizeTypes = (types: ("in_person" | "online")[]) => [...new Set(types)].sort().join(",");
+
 export function DoctorProfileForm({
   profile,
   notificationPreferences,
@@ -40,19 +49,49 @@ export function DoctorProfileForm({
   const [consultationTypes, setConsultationTypes] = useState(profile.consultationTypes);
   const [duration, setDuration] = useState(profile.consultationDurationMinutes);
   const [preferences, setPreferences] = useState(notificationPreferences);
+  const propSaved = {
+    languages: profile.languages.join(", "),
+    biography: (profile.biography ?? "").trim(),
+    consultationTypes: profile.consultationTypes,
+    duration: profile.consultationDurationMinutes,
+    preferences: notificationPreferences,
+  };
+  const propKey = JSON.stringify({
+    l: propSaved.languages,
+    b: propSaved.biography,
+    t: normalizeTypes(propSaved.consultationTypes),
+    d: propSaved.duration,
+    p: propSaved.preferences,
+  });
+  const [savedOverride, setSavedOverride] = useState<{ key: string; value: typeof propSaved } | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const initialLanguages = profile.languages.join(", ");
-  const initialBiography = profile.biography ?? "";
-  const initialPreferences = notificationPreferences;
+  const saved = savedOverride?.key === propKey ? savedOverride.value : propSaved;
+
+  const preferencesChanged =
+    preferences.email !== saved.preferences.email ||
+    preferences.sms !== saved.preferences.sms ||
+    preferences.inApp !== saved.preferences.inApp;
+
   const changed =
-    languages !== initialLanguages ||
-    biography !== initialBiography ||
-    JSON.stringify(consultationTypes) !== JSON.stringify(profile.consultationTypes) ||
-    duration !== profile.consultationDurationMinutes ||
-    JSON.stringify(preferences) !== JSON.stringify(notificationPreferences);
+    normalizeLanguages(languages) !== normalizeLanguages(saved.languages) ||
+    biography.trim() !== saved.biography ||
+    normalizeTypes(consultationTypes) !== normalizeTypes(saved.consultationTypes) ||
+    duration !== saved.duration ||
+    preferencesChanged;
+
+  const cancelEdit = () => {
+    setLanguages(saved.languages);
+    setBiography(saved.biography);
+    setConsultationTypes(saved.consultationTypes);
+    setDuration(saved.duration);
+    setPreferences(saved.preferences);
+    setError(null);
+    setSubmitted(false);
+    setEditing(false);
+  };
 
   const toggleType = (type: "in_person" | "online") =>
     setConsultationTypes((current) =>
@@ -70,16 +109,30 @@ export function DoctorProfileForm({
     if (!consultationTypes.length) return;
     setPending(true);
     try {
+      const cleanedLanguages = languages.split(",").map((item) => item.trim()).filter(Boolean);
+      const cleanedBio = biography.trim();
       await apiFetch("/api/v1/auth/profile", {
         method: "PATCH",
         json: {
-          languages: languages.split(",").map((item) => item.trim()).filter(Boolean),
-          biography: biography.trim(),
+          languages: cleanedLanguages,
+          biography: cleanedBio,
           consultationTypes,
           consultationDurationMinutes: duration,
           notificationPreferences: preferences,
         },
       });
+      setSavedOverride({
+        key: propKey,
+        value: {
+          languages: cleanedLanguages.join(", "),
+          biography: cleanedBio,
+          consultationTypes,
+          duration,
+          preferences,
+        },
+      });
+      setLanguages(cleanedLanguages.join(", "));
+      setBiography(cleanedBio);
       toast.success("Doctor profile saved");
       setEditing(false);
       setSubmitted(false);
@@ -216,7 +269,7 @@ export function DoctorProfileForm({
       <div className="flex flex-wrap justify-end gap-2">
         {editing ? (
           <>
-            <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={pending}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={cancelEdit} disabled={pending}>Cancel</Button>
             <Button type="submit" disabled={pending || !changed}>
               {pending && <Loader size="sm" label="Saving" className="text-current" />}
               Save changes
@@ -224,9 +277,9 @@ export function DoctorProfileForm({
           </>
         ) : (
           <>
-            {JSON.stringify(preferences) !== JSON.stringify(initialPreferences) ? (
+            {preferencesChanged ? (
               <>
-                <Button type="button" variant="outline" onClick={() => setPreferences(initialPreferences)} disabled={pending}>Reset</Button>
+                <Button type="button" variant="outline" onClick={() => setPreferences(saved.preferences)} disabled={pending}>Reset</Button>
                 <Button type="submit" disabled={pending}>
                   {pending && <Loader size="sm" label="Saving" className="text-current" />}
                   Save preferences

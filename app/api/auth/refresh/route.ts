@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { badOrigin, fail, isSameOrigin, ok } from "@/lib/auth/bff";
+import { badOrigin, fail, isSameOrigin, ok, requestOrigin } from "@/lib/auth/bff";
 import { COOKIE } from "@/lib/auth/config";
 import { clearSessionCookies, setSessionCookies } from "@/lib/auth/cookies";
 import { refreshWithBackend } from "@/lib/auth/refresh";
@@ -31,15 +31,16 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  const origin = requestOrigin(req);
   const next = safeNextPath(req.nextUrl.searchParams.get("next")) ?? "/";
   const session = await refresh(req);
   if (session) {
-    const res = NextResponse.redirect(new URL(next, req.nextUrl.origin), 303);
+    const res = NextResponse.redirect(new URL(next, origin), 303);
     setSessionCookies(res, session, session.user);
     res.headers.set("Cache-Control", "no-store");
     return res;
   }
-  const login = new URL(loginPathFor(new URL(next, req.nextUrl.origin).pathname), req.nextUrl.origin);
+  const login = new URL(loginPathFor(new URL(next, origin).pathname), origin);
   if (next !== "/") login.searchParams.set("next", next);
   const res = NextResponse.redirect(login, 303);
   clearSessionCookies(res);
