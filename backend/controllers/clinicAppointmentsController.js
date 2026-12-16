@@ -142,8 +142,15 @@ exports.list = asyncHandler(async (req, res) => {
     Service.find({ clinicId: req.clinicId }).select("name isActive").sort({ name: 1 }).lean(),
   ]);
   const states = await paymentStates(items.map((a) => a._id));
+  const presented = items.map((a) => present(a, { payment: paymentOf(states, a._id) }));
+  // Reception sees unpaid active appointments first so payment can be collected before the doctor visit.
+  if (req.user.role === "receptionist" && req.query.view !== "cancellations" && !req.query.payment) {
+    const activeSet = new Set(["pending", "confirmed", "arrived", "in_progress"]);
+    const rank = (row) => (activeSet.has(row.status) && (row.service?.price ?? 0) > 0 && row.payment?.status === "unpaid" ? 0 : 1);
+    presented.sort((a, b) => rank(a) - rank(b) || (new Date(a.startsAt) - new Date(b.startsAt)) * order);
+  }
   return response(res, 200, "Appointments", {
-    items: items.map((a) => present(a, { payment: paymentOf(states, a._id) })),
+    items: presented,
     pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) },
     range: { from: range.from, to: range.to, today: range.today, timezone },
     counts: Object.fromEntries(byStatus.map((s) => [s._id, s.count])),

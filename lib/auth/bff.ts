@@ -10,11 +10,21 @@ import { ROLE_HOME, fromBackendRole, roleForPath, safeNextPath } from "./roles";
 
 const noStore = { "Cache-Control": "no-store" };
 
+/** Resolve the origin the browser actually requested (respects Host / forwarded headers). */
+export function requestOrigin(req: NextRequest): string {
+  const host = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || req.headers.get("host")?.trim();
+  if (host) {
+    const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || req.nextUrl.protocol.replace(/:$/, "");
+    return `${proto}://${host}`;
+  }
+  return req.nextUrl.origin;
+}
+
 /** CSRF defence in depth for state-changing endpoints (cookies are already SameSite=Lax). */
 export function isSameOrigin(req: NextRequest) {
   const origin = req.headers.get("origin");
   if (!origin) return req.headers.get("sec-fetch-site") === "same-origin";
-  return origin === req.nextUrl.origin;
+  return origin === requestOrigin(req) || origin === req.nextUrl.origin;
 }
 
 export async function readJson<T = Record<string, unknown>>(req: NextRequest): Promise<Partial<T>> {

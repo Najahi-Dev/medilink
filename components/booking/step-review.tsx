@@ -1,4 +1,4 @@
-import { CalendarClock, MapPin, Stethoscope, User, Video, Wallet } from "lucide-react";
+import { CalendarClock, FileText, MapPin, Stethoscope, User, Video, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Doctor, VisitType } from "@/lib/clinic-data";
 import { formatLongDate, formatMinutes, formatMoney } from "@/lib/format";
@@ -64,10 +64,26 @@ export function StepReview({
           </p>
         </li>
       </ul>
-      <p className="max-w-[65ch] text-sm text-muted-foreground">
-        Pay at the clinic or after your video call. If you have insurance, your co-pay is confirmed at
-        check-in. You can cancel or reschedule for free up to 24 hours before.
-      </p>
+      <section aria-labelledby="review-cancellation-terms" className="space-y-3 rounded-2xl border bg-surface-subtle p-4 sm:p-5">
+        <h2 id="review-cancellation-terms" className="flex items-center gap-2 text-base font-semibold">
+          <FileText className="size-5 shrink-0 text-brand" aria-hidden />
+          Cancellation terms
+        </h2>
+        <ul className="max-w-[65ch] list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+          <li>
+            <span className="font-medium text-foreground">Free cancellation and rescheduling:</span> Cancel or reschedule online at no charge up to <span className="tabular font-medium text-foreground">24 hours</span> before your appointment.
+          </li>
+          <li>
+            <span className="font-medium text-foreground">Late cancellations:</span> Within <span className="tabular">24 hours</span> of your visit, please contact {doctor.clinic.name} directly if you can no longer attend.
+          </li>
+          <li>
+            <span className="font-medium text-foreground">Missed appointments:</span> Unattended bookings without notice may be recorded as missed.
+          </li>
+          <li>
+            <span className="font-medium text-foreground">Payment:</span> Pay at the clinic or after your video call. If you have insurance, your co-pay is confirmed at check-in.
+          </li>
+        </ul>
+      </section>
     </div>
   );
 }

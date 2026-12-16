@@ -99,7 +99,7 @@ export default function DoctorAppointmentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Appointments"
-        description="Your bookings at MediLink and online."
+        description="Paid bookings ready for consultation at MediLink and online."
         actions={
           <div role="radiogroup" aria-label="Appointments view" className="flex gap-1 rounded-xl border border-border bg-card p-1 shadow-sm">
             {([

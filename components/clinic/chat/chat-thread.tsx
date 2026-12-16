@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Lock, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -13,21 +12,28 @@ import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
+import { usePoll } from "@/lib/use-poll";
 
-// One conversation (C12): the latest 100 messages, refreshed every 10 seconds while the tab is
-// visible, and a composer. Announcements are one-way. GET/POST /conversations/:id/messages.
+// One conversation (C12): the latest 100 messages, refreshed every 5 seconds via AJAX while the
+// tab is visible, and a composer. Announcements are one-way. GET/POST /conversations/:id/messages.
 
 type Message = { _id: string; senderId: string; body: string; createdAt: string; isAnnouncement?: boolean };
-const POLL_MS = 10_000;
+const POLL_MS = 5000;
 
-export function ChatThread({ conversation }: { conversation: ConversationRow }) {
-  const router = useRouter();
+export function ChatThread({ conversation, onActivity }: { conversation: ConversationRow; onActivity?: () => void }) {
   const [messages, setMessages] = useState<Message[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const lastId = useRef<string | null>(null);
   const markedRead = useRef(false);
+  const onActivityRef = useRef(onActivity);
+
+  useEffect(() => {
+    onActivityRef.current = onActivity;
+  });
+
   const names = new Map(conversation.participants.map((p) => [p.id, p]));
   const announcement = conversation.type === "announcement";
   const closed = conversation.status === "closed";
@@ -35,33 +41,37 @@ export function ChatThread({ conversation }: { conversation: ConversationRow }) 
   const load = useCallback(async () => {
     try {
       const result = await apiFetch<{ data: { items: Message[] } }>(`/api/v1/conversations/${conversation.id}/messages?limit=100&sortBy=createdAt&sortOrder=desc`);
-      setMessages([...result.data.items].reverse());
+      const ordered = [...result.data.items].reverse();
+      let changed = false;
+      setMessages((prev) => {
+        if (prev && prev.length === ordered.length && prev.at(-1)?._id === ordered.at(-1)?._id) return prev;
+        changed = true;
+        return ordered;
+      });
       setError(null);
-      // Loading marks them read; refresh once so the list's unread badges catch up.
-      if (!markedRead.current && conversation.unread > 0) {
+      if ((!markedRead.current && conversation.unread > 0) || changed) {
         markedRead.current = true;
-        router.refresh();
+        onActivityRef.current?.();
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "We couldn't load the messages.");
     }
-  }, [conversation.id, conversation.unread, router]);
+  }, [conversation.id, conversation.unread]);
 
-  // Load now (as a scheduled task, not during the effect), then refresh while the tab is visible.
   useEffect(() => {
     const first = setTimeout(() => void load(), 0);
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, POLL_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
+    return () => clearTimeout(first);
   }, [load]);
 
+  usePoll(load, POLL_MS);
+
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages?.length]);
+    const newest = messages?.at(-1)?._id ?? null;
+    if (newest && newest !== lastId.current) {
+      lastId.current = newest;
+      endRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [messages]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +81,7 @@ export function ChatThread({ conversation }: { conversation: ConversationRow }) 
       await apiFetch(`/api/v1/conversations/${conversation.id}/messages`, { method: "POST", json: { body: body.trim() } });
       setBody("");
       await load();
-      router.refresh();
+      onActivityRef.current?.();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "We couldn't send the message. Please try again.");
     } finally {
@@ -110,7 +120,7 @@ export function ChatThread({ conversation }: { conversation: ConversationRow }) 
             onConfirm={async () => {
               await apiFetch(`/api/v1/conversations/${conversation.id}/close`, { method: "POST" });
               toast.success("Chat closed");
-              router.refresh();
+              onActivityRef.current?.();
             }}
           />
         )}

@@ -26,7 +26,9 @@ const response = require("../utils/response");
 const pagination = require("../utils/pagination");
 const { writeAudit } = require("../services/auditService");
 const { notifyUser } = require("../services/notificationService");
+const clinicSettings = require("../services/clinicSettingsService");
 const { bookAppointment, cancelAppointment, rescheduleAppointment } = require("../services/bookingService");
+const { doctorPaidVisibilityClause } = require("./appointmentController");
 const { checkoutFields, verifyNotification, paymentStatusFor, formatAmount } = require("../services/payhereService");
 const settings = require("../services/settingsService");
 const { BY_KEY: SYSTEM_SETTINGS } = require("../config/systemSettings");
@@ -130,6 +132,20 @@ exports.createReview = asyncHandler(async (req, res) => {
   return response(res, 201, "Review submitted", review);
 });
 
+/** Notify the assigned doctor once a paid-service appointment is settled so it enters their queue. */
+const notifyDoctorOnPayment = async (appointmentId) => {
+  const appointment = await Appointment.findById(appointmentId).populate("patientId", "name").lean();
+  if (!appointment) return;
+  const doctor = await Doctor.findById(appointment.doctorId).populate("userId");
+  if (!doctor?.userId) return;
+  await notifyUser(doctor.userId, {
+    type: "appointment.booked",
+    title: "New paid booking",
+    body: `${appointment.patientId?.name ?? "A patient"} paid for ${await clinicSettings.appointmentMessage(appointment._id, "template.booked")}`,
+    data: { appointmentId: appointment._id },
+  });
+};
+
 exports.recordPayment = asyncHandler(async (req, res) => {
   const appointment = await appointmentPermission(req, req.body.appointmentId);
   const method = req.body.method || (req.user.role === "patient" ? "gateway" : "cash");
@@ -152,6 +168,7 @@ exports.recordPayment = asyncHandler(async (req, res) => {
     paidAt: method === "gateway" ? undefined : new Date(),
   });
   await writeAudit(req, { action: "payment.created", entity: "Payment", entityId: payment._id, after: payment, clinicId: appointment.clinicId });
+  if (payment.status === "paid") await notifyDoctorOnPayment(appointment._id);
   return response(res, 201, payment.status === "paid" ? "Payment recorded" : "Gateway payment pending", payment);
 });
 
@@ -230,6 +247,7 @@ exports.payhereNotify = asyncHandler(async (req, res) => {
   }
   const nextStatus = paymentStatusFor(notification.statusCode);
   const before = payment.toObject();
+  const becamePaid = payment.status !== "paid" && nextStatus === "paid";
   // A confirmed payment is final; only a chargeback (-3) may change it afterwards.
   if (payment.status !== "paid" || nextStatus === "refunded") {
     payment.status = nextStatus;
@@ -240,7 +258,35 @@ exports.payhereNotify = asyncHandler(async (req, res) => {
   payment.gatewayMethod = notification.method || payment.gatewayMethod;
   await payment.save();
   await writeAudit(req, { action: `payment.payhere.${payment.status}`, entity: "Payment", entityId: payment._id, before, after: payment });
+  if (becamePaid) await notifyDoctorOnPayment(payment.appointmentId);
   return response(res, 200, "Notification processed", { paymentId: payment._id, status: payment.status });
+});
+
+/**
+ * Local development helper for PayHere Sandbox when notify_url cannot reach localhost.
+ * Strictly disabled in production and in live PayHere mode.
+ */
+exports.payhereConfirmSandbox = asyncHandler(async (req, res) => {
+  if (process.env.NODE_ENV === "production" || settings.get("payments.payhereMode") === "live") {
+    throw new AppError("Sandbox confirmation is only available in development sandbox mode", 403, "SANDBOX_ONLY");
+  }
+  const payment = await Payment.findOne({ reference: req.body.reference, patientId: req.user._id, gateway: "payhere" });
+  if (!payment) throw new AppError("Payment not found", 404);
+  if (payment.status === "paid") {
+    return response(res, 200, "Payment already confirmed", { paymentId: payment._id, status: payment.status });
+  }
+  if (payment.status !== "pending") {
+    throw new AppError("This payment cannot be confirmed", 409);
+  }
+  const before = payment.toObject();
+  payment.status = "paid";
+  payment.paidAt = new Date();
+  payment.gatewayStatusCode = 2;
+  payment.gatewayMethod = payment.gatewayMethod || "SANDBOX";
+  await payment.save();
+  await writeAudit(req, { action: "payment.payhere.sandbox_confirmed", entity: "Payment", entityId: payment._id, before, after: payment });
+  await notifyDoctorOnPayment(payment.appointmentId);
+  return response(res, 200, "Sandbox payment confirmed", { paymentId: payment._id, status: payment.status });
 });
 
 exports.createTicket = asyncHandler(async (req, res) => {
@@ -519,10 +565,12 @@ exports.updateSetting = asyncHandler(async (req, res) => {
 exports.doctorDashboard = asyncHandler(async (req, res) => {
   const doctor = await Doctor.findOne({ userId: req.user._id });
   if (!doctor) throw new AppError("Doctor profile not found", 404);
+  const paidClause = await doctorPaidVisibilityClause(doctor._id, doctor.clinicId);
+  const base = { doctorId: doctor._id, ...(paidClause ? { $and: [paidClause] } : {}) };
   const [byStatus, upcoming, completed] = await Promise.all([
-    Appointment.aggregate([{ $match: { doctorId: doctor._id } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
-    Appointment.countDocuments({ doctorId: doctor._id, startsAt: { $gte: new Date() }, status: { $in: ["pending", "confirmed"] } }),
-    Appointment.countDocuments({ doctorId: doctor._id, status: "completed" }),
+    Appointment.aggregate([{ $match: base }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Appointment.countDocuments({ ...base, startsAt: { $gte: new Date() }, status: { $in: ["pending", "confirmed"] } }),
+    Appointment.countDocuments({ ...base, status: "completed" }),
   ]);
   return response(res, 200, "Doctor dashboard", { upcoming, completed, byStatus });
 });

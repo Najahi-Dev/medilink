@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck, CalendarClock, CalendarPlus, CalendarX2, CircleAlert, History, Star } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarPlus, CalendarX2, CircleAlert, Clock, History, Star } from "lucide-react";
 import { cn } from "cn";
 import { Pagination } from "@/components/admin/data-table";
 import { EmptyState, PageHeader } from "@/components/page-parts";
@@ -94,6 +94,11 @@ export default async function MyAppointmentsPage({ searchParams }: { searchParam
                     <span className="inline-flex items-center gap-1 rounded-full border border-status-conf-border bg-status-conf-bg px-2 py-0.5 text-xs font-semibold text-status-conf-fg">
                       <CalendarCheck className="size-3.5" aria-hidden />
                       Paid
+                    </span>
+                  ) : view === "upcoming" && (a.service?.price ?? 0) > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-status-pend-border bg-status-pend-bg px-2 py-0.5 text-xs font-semibold text-status-pend-fg">
+                      <Clock className="size-3.5" aria-hidden />
+                      Unpaid
                     </span>
                   ) : null
                 }

@@ -6,6 +6,7 @@ import { VisitStatusBadge } from "@/components/appointments/visit-status-badge";
 import { EmptyState, PageHeader, Section } from "@/components/page-parts";
 import { AddToCalendar } from "@/components/patient/add-to-calendar";
 import { AppointmentTile } from "@/components/patient/appointment-tile";
+import { PayNowButton } from "@/components/patient/pay-now";
 import { directionsUrl, type Home } from "@/components/patient/types";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -96,6 +97,13 @@ export default async function PatientHome() {
             <span className="flex flex-wrap gap-1.5">
               <VisitStatusBadge status={next.status} />
               {next.consultationType === "online" && <StatusBadge status="video">Video</StatusBadge>}
+              {(next.service?.price ?? 0) > 0 && (
+                next.paid ? (
+                  <StatusBadge status="confirmed">Paid</StatusBadge>
+                ) : (
+                  <StatusBadge status="pending">Unpaid</StatusBadge>
+                )
+              )}
             </span>
           </div>
           <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
@@ -122,8 +130,16 @@ export default async function PatientHome() {
               </div>
             )}
           </dl>
+          {(next.service?.price ?? 0) > 0 && !next.paid && (
+            <p className="mt-3 rounded-xl border border-dashed border-status-pend-border bg-status-pend-bg/40 px-3 py-2 text-sm text-status-pend-fg">
+              Payment pending. Pay online with PayHere or at reception before seeing your doctor.
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={`/patient/appointments/${next.id}`} className={buttonVariants()}>
+            {(next.service?.price ?? 0) > 0 && !next.paid && h.onlinePayments && (
+              <PayNowButton appointmentId={next.id} amount={next.service!.price} />
+            )}
+            <Link href={`/patient/appointments/${next.id}`} className={buttonVariants({ variant: (next.service?.price ?? 0) > 0 && !next.paid && h.onlinePayments ? "outline" : "default" })}>
               View details
             </Link>
             {next.clinic && next.consultationType === "in_person" && (

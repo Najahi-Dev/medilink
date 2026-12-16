@@ -13,6 +13,37 @@ import { formatMoneyIn } from "@/lib/format";
 
 const UNAVAILABLE = ["PAYMENTS_NOT_CONFIGURED", "PAYMENTS_DISABLED"];
 
+export function paymentErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && UNAVAILABLE.includes(err.code)) {
+    return "Online payment isn't available right now. You can pay at the clinic.";
+  }
+  if (err instanceof ApiError && err.code === "ALREADY_PAID") {
+    return "This appointment is already paid.";
+  }
+  if (err instanceof ApiError) return err.message;
+  return "We couldn't reach MediLink. Check your connection and try again.";
+}
+
+/** Request signed PayHere fields for an appointment and submit the checkout form to PayHere. */
+export async function submitPayhereCheckout(appointmentId: string): Promise<void> {
+  const r = await apiFetch<{ data: { checkoutUrl: string; fields: Record<string, string> } }>("/api/v1/payments/payhere/checkout", {
+    method: "POST",
+    json: { appointmentId },
+  });
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = r.data.checkoutUrl;
+  for (const [name, value] of Object.entries(r.data.fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+}
+
 export function PayNowButton({ appointmentId, amount, className }: { appointmentId: string; amount: number; className?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,29 +51,9 @@ export function PayNowButton({ appointmentId, amount, className }: { appointment
     setPending(true);
     setError(null);
     try {
-      const r = await apiFetch<{ data: { checkoutUrl: string; fields: Record<string, string> } }>("/api/v1/payments/payhere/checkout", { method: "POST", json: { appointmentId } });
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.action = r.data.checkoutUrl;
-      for (const [name, value] of Object.entries(r.data.fields)) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = name;
-        input.value = value;
-        form.appendChild(input);
-      }
-      document.body.appendChild(form);
-      form.submit();
+      await submitPayhereCheckout(appointmentId);
     } catch (err) {
-      setError(
-        err instanceof ApiError && UNAVAILABLE.includes(err.code)
-          ? "Online payment isn't available right now. You can pay at the clinic."
-          : err instanceof ApiError && err.code === "ALREADY_PAID"
-            ? "This appointment is already paid."
-            : err instanceof ApiError
-              ? err.message
-              : "We couldn't reach MediLink. Check your connection and try again.",
-      );
+      setError(paymentErrorMessage(err));
       setPending(false);
     }
   };

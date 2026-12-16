@@ -12,14 +12,21 @@ import { Loader } from "@/components/ui/loader";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { isValidMobile, normaliseMobile } from "@/lib/identity";
 
+const normPhone = (value?: string) => (value?.trim() ? normaliseMobile(value) : "");
+
 // Personal details (A5 / S9): name and phone are editable; email and role are shown read-only.
 export function PersonalDetailsForm({ name: initialName, email, mobile: initialMobile }: { name: string; email: string; mobile?: string }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const [mobile, setMobile] = useState(initialMobile ?? "");
+  const propSaved = { name: initialName.trim(), mobile: normPhone(initialMobile) };
+  const propKey = `${propSaved.name}\0${propSaved.mobile}`;
+  const [savedOverride, setSavedOverride] = useState<{ key: string; name: string; mobile: string } | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  const saved = savedOverride?.key === propKey ? savedOverride : propSaved;
 
   const errors = submitted
     ? {
@@ -27,7 +34,7 @@ export function PersonalDetailsForm({ name: initialName, email, mobile: initialM
         mobile: !mobile.trim() || isValidMobile(mobile) ? null : "Enter a valid phone number, e.g. 077 123 4567, or leave it empty.",
       }
     : { name: null, mobile: null };
-  const changed = name.trim() !== initialName || (mobile.trim() ? normaliseMobile(mobile) : "") !== (initialMobile ?? "");
+  const changed = name.trim() !== saved.name || normPhone(mobile) !== saved.mobile;
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,10 +44,13 @@ export function PersonalDetailsForm({ name: initialName, email, mobile: initialM
     setPending(true);
     setError(null);
     try {
+      const nextName = name.trim();
+      const nextMobile = normPhone(mobile);
       await apiFetch("/api/v1/auth/profile", {
         method: "PATCH",
-        json: { name: name.trim(), mobile: mobile.trim() ? normaliseMobile(mobile) : "" },
+        json: { name: nextName, mobile: nextMobile },
       });
+      setSavedOverride({ key: propKey, name: nextName, mobile: nextMobile });
       toast.success("Details saved");
       setSubmitted(false);
       router.refresh();
